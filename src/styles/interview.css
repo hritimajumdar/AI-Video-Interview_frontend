@@ -1,0 +1,437 @@
+.web-call-root {
+  box-sizing: border-box;
+  color: #16223c;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.web-call-root *,
+.web-call-root *::before,
+.web-call-root *::after {
+  box-sizing: border-box;
+}
+
+.web-call-root button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.web-call-root button:focus-visible,
+.web-call-root .lk-button:focus-visible {
+  outline: 3px solid #00c9a7;
+  outline-offset: 3px;
+}
+
+.web-call-root.welcome,
+.web-call-root.screen {
+  align-content: center;
+  align-items: center;
+  background: #f4f6fa;
+  display: grid;
+  justify-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.web-call-root .welcome__card {
+  background: #fff;
+  border: 1px solid #eceff4;
+  border-radius: 20px;
+  box-shadow: 0 2px 5px #0f1f3d0a;
+  padding: 38px;
+  text-align: center;
+  width: min(100%, 500px);
+}
+
+.web-call-root .logo,
+.web-call-root .brand-mark {
+  align-items: center;
+  background: #e5f9f4;
+  color: #062e27;
+  display: grid;
+  justify-items: center;
+}
+
+.web-call-root .logo {
+  border-radius: 16px;
+  height: 56px;
+  margin: auto;
+  width: 56px;
+}
+
+.web-call-root .eyebrow {
+  color: #00a98e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  margin: 23px 0 9px;
+  text-transform: uppercase;
+}
+
+.web-call-root.welcome h1,
+.web-call-root.screen h1 {
+  color: #0f1f3d;
+  font-size: 23px;
+  letter-spacing: -.55px;
+  margin: 0;
+}
+
+.web-call-root .lead {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 14px auto 26px;
+}
+
+.web-call-root .interviewer {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #eceff4;
+  border-radius: 12px;
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  text-align: left;
+}
+
+.web-call-root .interviewer > span {
+  align-items: center;
+  background: #e5f9f4;
+  border-radius: 11px;
+  color: #007e69;
+  display: grid;
+  height: 40px;
+  justify-items: center;
+  width: 40px;
+}
+
+.web-call-root .interviewer div {
+  color: #16223c;
+  display: grid;
+  flex: 1;
+  font-size: 13px;
+  gap: 3px;
+}
+
+.web-call-root .interviewer small {
+  color: #64748b;
+}
+
+.web-call-root .interviewer > svg {
+  color: #059669;
+}
+
+.web-call-root .candidate-context {
+  color: #64748b;
+  font-size: 13px;
+  margin: 14px 0 0;
+}
+
+.web-call-root .candidate-context strong {
+  color: #16223c;
+}
+
+.web-call-root .start-button {
+  align-items: center;
+  background: #00c9a7;
+  border: 0;
+  border-radius: 11px;
+  color: #062e27;
+  display: flex;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 9px;
+  justify-content: center;
+  margin-top: 16px;
+  padding: 14px 18px;
+  transition: background .15s ease, transform .15s ease;
+  width: 100%;
+}
+
+.web-call-root .start-button:hover {
+  background: #00b294;
+  transform: translateY(-1px);
+}
+
+.web-call-root .permission {
+  align-items: flex-start;
+  color: #64748b;
+  display: flex;
+  font-size: 12px;
+  gap: 10px;
+  line-height: 1.55;
+  margin-top: 20px;
+  text-align: left;
+}
+
+.web-call-root .permission svg {
+  color: #00a98e;
+  flex: none;
+}
+
+.web-call-root .permission strong {
+  color: #16223c;
+  margin-right: 4px;
+}
+
+.web-call-root .trust {
+  align-items: center;
+  bottom: 22px;
+  color: #64748b;
+  display: flex;
+  font-size: 11px;
+  gap: 7px;
+  margin: 18px auto 0;
+}
+
+.web-call-root .trust svg {
+  color: #059669;
+  width: 16px;
+}
+
+.web-call-root.screen {
+  text-align: center;
+}
+
+.web-call-root .screen__icon {
+  align-items: center;
+  background: #e5f9f4;
+  border-radius: 16px;
+  color: #059669;
+  display: grid;
+  height: 58px;
+  justify-items: center;
+  margin: auto auto 18px;
+  width: 58px;
+}
+
+.web-call-root .screen__icon--error {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.web-call-root.screen > p {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 13px auto 0;
+  max-width: 430px;
+}
+
+.web-call-root.screen .start-button {
+  margin: 25px auto;
+  max-width: 220px;
+}
+
+.web-call-root .spin {
+  animation: web-call-spin 1s linear infinite;
+}
+
+@keyframes web-call-spin {
+  to { transform: rotate(360deg); }
+}
+
+.web-call-room {
+  align-items: center;
+  background: #f4f6fa;
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+}
+
+.web-call-root.call-shell {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 2px 6px #0f1f3d0d;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: min(760px, calc(100vh - 48px));
+  margin: 24px auto;
+  min-height: min(620px, calc(100vh - 48px));
+  overflow: hidden;
+  width: min(100% - 48px, 1180px);
+}
+
+.web-call-root .call-stage {
+  background: #0f1f3d;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 26px 34px;
+}
+
+.web-call-root .call-header {
+  align-items: center;
+  display: flex;
+  gap: 15px;
+  justify-content: space-between;
+}
+
+.web-call-root .brand {
+  align-items: center;
+  display: flex;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 8px;
+}
+
+.web-call-root .brand-mark {
+  border-radius: 8px;
+  height: 28px;
+  width: 28px;
+}
+
+.web-call-root .brand small {
+  border-left: 1px solid #ffffff33;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 500;
+  margin-left: 2px;
+  padding-left: 8px;
+}
+
+.web-call-root .connection {
+  align-items: center;
+  background: #ffffff12;
+  border-radius: 8px;
+  color: #e2e8f0;
+  display: flex;
+  font-size: 11px;
+  gap: 6px;
+  padding: 7px 10px;
+}
+
+.web-call-root .connection svg,
+.web-call-root .connection b {
+  color: #00c9a7;
+}
+
+.web-call-root .caller {
+  align-content: center;
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  text-align: center;
+}
+
+.web-call-root .caller__halo {
+  align-items: center;
+  background: #16305a;
+  border: 10px solid #ffffff12;
+  border-radius: 50%;
+  box-shadow: 0 0 0 9px #ffffff08;
+  color: #00c9a7;
+  display: grid;
+  height: 166px;
+  justify-items: center;
+  width: 166px;
+}
+
+.web-call-root .caller h1 {
+  font-size: 20px;
+  margin: 24px 0 6px;
+}
+
+.web-call-root .caller p {
+  color: #cbd5e1;
+  font-size: 13px;
+  margin: 0;
+}
+
+.web-call-root .candidate-status {
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  margin-bottom: 18px;
+}
+
+.web-call-root .candidate-avatar {
+  align-items: center;
+  background: #ffffff17;
+  border-radius: 50%;
+  color: #fff;
+  display: grid;
+  height: 47px;
+  justify-items: center;
+  width: 47px;
+}
+
+.web-call-root .candidate-status > div:nth-child(2) {
+  display: grid;
+  font-size: 13px;
+  gap: 3px;
+}
+
+.web-call-root .candidate-status span {
+  color: #9ceadd;
+  font-size: 12px;
+}
+
+.web-call-root .candidate-status i {
+  background: #00c9a7;
+  border-radius: 50%;
+  display: inline-block;
+  height: 7px;
+  width: 7px;
+}
+
+.web-call-root .livekit-controls {
+  display: flex;
+  justify-content: center;
+}
+
+.web-call-root .livekit-controls .lk-button {
+  border-radius: 11px !important;
+  font-family: Inter, Arial, sans-serif !important;
+  font-weight: 700;
+}
+
+.web-call-root .livekit-controls .lk-button-primary {
+  background: #00c9a7 !important;
+  color: #062e27 !important;
+}
+
+
+
+
+
+
+
+@media (max-width: 760px) {
+  .web-call-root.welcome { padding: 20px 16px 76px; }
+  .web-call-root .welcome__card { padding: 30px 22px; }
+  .web-call-root .trust { margin-top: 18px; }
+  .web-call-root.call-shell {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    margin: 0;
+    min-height: 100dvh;
+    width: 100%;
+  }
+  .web-call-root .call-stage { height: auto; min-height: min(500px, 100dvh); padding: 20px; }
+  .web-call-root .brand small { display: none; }
+  .web-call-root .connection { padding: 6px 8px; }
+  .web-call-root .connection span:first-of-type,
+  .web-call-root .connection b { display: none; }
+  .web-call-root .caller__halo { height: 136px; width: 136px; }
+  .web-call-root .caller h1 { margin-top: 20px; }
+  .web-call-root .candidate-status { margin-bottom: 15px; }
+  .web-call-root.screen { padding: 24px; }
+  .web-call-root.screen h1 { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-call-root *,
+  .web-call-root *::before,
+  .web-call-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

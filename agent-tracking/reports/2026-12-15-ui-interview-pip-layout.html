@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Report — Interview Live Room PiP Layout</title>
+  <style>
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;line-height:1.5;color:#111827;background:#f8fafc;margin:0;padding:32px}
+    main{max-width:980px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:28px}
+    h1,h2{line-height:1.2;margin:0 0 12px} h1{font-size:28px} h2{font-size:18px;margin-top:28px}
+    p,li,td,th{font-size:14px} code{background:#f3f4f6;padding:2px 5px;border-radius:4px}
+    table{width:100%;border-collapse:collapse;margin-top:10px} th,td{border:1px solid #e5e7eb;padding:8px 10px;vertical-align:top;text-align:left}
+    th{background:#f9fafb} .muted{color:#6b7280} .ok{color:#047857;font-weight:600} .warn{color:#b45309;font-weight:600}
+    .pill{display:inline-block;background:#ecfeff;color:#155e75;border:1px solid #a5f3fc;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Interview Live Room — Candidate Main + Bot PiP</h1>
+  <p class="muted">Slug: <code>2026-12-15-ui-interview-pip-layout</code> · Type: UI · Date: 2026-12-15 · Status: <span class="ok">Done</span></p>
+
+  <h2>Summary</h2>
+  <p>Changed the AI video interview live room layout so the candidate camera is the primary full-bleed view and the AI interviewer (Pratiksha) appears as a small bottom-right picture-in-picture overlay. This keeps the candidate prominent while preserving bot connection/status visibility.</p>
+
+  <h2>Scope and method</h2>
+  <table>
+    <tr><th>Target</th><td><code>src/components/ai-video/AiVideoLiveRoom.tsx</code> (live in-call screen only). Lobby/complete unchanged.</td></tr>
+    <tr><th>Out of scope</th><td>LiveKit connection logic, recording/compositor, captions transcription logic, API/backend, routing, new dependencies.</td></tr>
+    <tr><th>Devices/themes</th><td>375 / 768 / 1024 / 1440 / 1920 · dark-only (existing screen theme).</td></tr>
+    <tr><th>Constraints</th><td>No new deps; keep existing behavior (recording ref, captions, controls, disconnect flow).</td></tr>
+    <tr><th>Method</th><td>hirebot-fe-workflow (scope → plan → approval → execute → verify → report) + hirebot-fe-design-ui (layout direction) + hirebot-fe-coding-standards.</td></tr>
+  </table>
+
+  <h2>Current → Target</h2>
+  <table>
+    <tr><th>Current</th><th>Target</th></tr>
+    <tr>
+      <td>2-column grid: AI orb/avatar left (50%) and candidate camera right (50%). Candidate view constrained to a 4:3 card (max-height 340px).</td>
+      <td>Candidate camera fills the remaining main stage (full-bleed). AI interviewer is a compact bottom-right PiP overlay showing avatar + name + connection state.</td>
+    </tr>
+  </table>
+
+  <h2>Changes</h2>
+  <table>
+    <tr><th>File</th><th>Change</th></tr>
+    <tr>
+      <td><code>src/components/ai-video/AiVideoLiveRoom.tsx</code></td>
+      <td>Replaced the 2-column grid with a relative full-bleed candidate stage. Kept the same <code>videoRef</code> (required by recorder). Moved bot UI into a compact absolute PiP (<code>aside</code>, bottom-right, <code>clamp(132px, 18vw, 220px)</code>) with avatar, “Pratiksha/Connecting…” state, and “AI Interviewer” label. Candidate name label moved to top-left to avoid caption overlap.</td>
+    </tr>
+    <tr>
+      <td><code>src/components/ai-video/AiVideoCaptionsOverlay.tsx</code></td>
+      <td>Small placement tweak to coexist with PiP: captions render bottom-left inside the stage with max-width that leaves room for the PiP (<code>calc(100% - clamp(160px, 22vw, 260px))</code>).</td>
+    </tr>
+  </table>
+  <p><strong>Components reused:</strong> <code>AiVideoCaptionsOverlay</code>, <code>VoiceAssistantControlBar</code>, <code>useInterviewCompositorRecorder</code>, <code>useAiVideoCaptions</code>, existing call-shell styles. <strong>New components:</strong> none.</p>
+
+  <h2>Verification</h2>
+  <table>
+    <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+    <tr><td><code>npm run build</code></td><td class="ok">PASS</td><td>Vite production build succeeded (existing chunk-size warning only).</td></tr>
+    <tr><td><code>npx tsc --noEmit</code></td><td class="warn">Pre-existing failures</td><td>Errors in unrelated files: <code>AiVideoInterviewComplete.tsx</code> (missing <code>@/components/ui/button</code>), <code>useAiVideoCaptions.ts</code> (<code>.at()</code> lib target), <code>config/env.ts</code> (<code>ImportMeta.env</code> typing). No errors reported in changed files.</td></tr>
+    <tr><td>Responsive code sanity (375–1920)</td><td class="ok">PASS (code review)</td><td>Main stage is 1fr/full-height; candidate video uses 100%/100% + <code>object-fit:cover</code>. PiP uses responsive clamp width and absolute bottom-right inset; captions constrained to left side with reserved right space.</td></tr>
+    <tr><td>Behavior preserved</td><td class="ok">PASS (code review)</td><td>Same <code>videoRef</code> passed to recorder; LiveKit controls/captions/recording badge/connection states unchanged.</td></tr>
+  </table>
+
+  <h2>Screenshots</h2>
+  <p class="warn">Not captured for the connected live room in this environment.</p>
+  <p class="muted">Reason: the connected interview room requires a valid interview session token and LiveKit room connection; Playwright is not installed in this repo. The reachable error/loading routes do not render the target live-room layout. Build/type checks passed and layout was code-reviewed for the agreed widths.</p>
+  <p>To capture after screenshots locally (after starting the app and opening a valid interview session):</p>
+  <pre><code>npx playwright install chromium
+npx playwright screenshot --viewport-size="375,812"  http://localhost:5173/ai-video-interview/&lt;token&gt; agent-tracking/screenshots/2026-12-15-ui-interview-pip-layout/after-375.png
+npx playwright screenshot --viewport-size="768,1024" http://localhost:5173/ai-video-interview/&lt;token&gt; agent-tracking/screenshots/2026-12-15-ui-interview-pip-layout/after-768.png
+npx playwright screenshot --viewport-size="1024,768" http://localhost:5173/ai-video-interview/&lt;token&gt; agent-tracking/screenshots/2026-12-15-ui-interview-pip-layout/after-1024.png
+npx playwright screenshot --viewport-size="1440,900" http://localhost:5173/ai-video-interview/&lt;token&gt; agent-tracking/screenshots/2026-12-15-ui-interview-pip-layout/after-1440.png
+npx playwright screenshot --viewport-size="1920,1080" http://localhost:5173/ai-video-interview/&lt;token&gt; agent-tracking/screenshots/2026-12-15-ui-interview-pip-layout/after-1920.png</code></pre>
+
+  <h2>Docs updated</h2>
+  <ul>
+    <li>No README/env/dependency/structure changes required (layout-only change).</li>
+    <li>Registered pack files created: <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.gitignore</code> (hirebot-fe markers).</li>
+    <li>Tracking/report files created under <code>agent-tracking/</code>.</li>
+  </ul>
+
+  <h2>Out-of-scope observations / next tasks</h2>
+  <ul>
+    <li><strong>Visual QA with real session:</strong> capture connected-room screenshots at all 5 widths once a valid token/LiveKit room is available.</li>
+    <li><strong>Pre-existing TS errors:</strong> fix <code>AiVideoInterviewComplete.tsx</code> missing button import, <code>useAiVideoCaptions.ts</code> <code>.at()</code> lib target, and <code>config/env.ts</code> Vite env typing.</li>
+    <li><strong>Project structure:</strong> <code>AGENTS.md</code> Project structure section is empty; run <code>hirebot-fe-structure-app</code> before future file-placement/move work.</li>
+  </ul>
+
+  <h2>Trace</h2>
+  <ul>
+    <li>Scope: <code>agent-tracking/plans/2026-12-15-ui-interview-pip-layout/scope.md</code></li>
+    <li>Research: <code>agent-tracking/research/2026-12-15-ui-interview-pip-layout.md</code></li>
+    <li>Tasks: <code>agent-tracking/plans/2026-12-15-ui-interview-pip-layout/tasks.md</code></li>
+    <li>Progress: <code>agent-tracking/plans/2026-12-15-ui-interview-pip-layout/progress.md</code></li>
+  </ul>
+</main>
+</body>
+</html>

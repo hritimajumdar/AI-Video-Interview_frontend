@@ -1,0 +1,131 @@
+{
+  "skills": {
+    "hirebot-fe-analyze": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "afb7dd8471671e978ad1c31be2083b07d04674d39ebdb22ef4a2481e21fa57d8",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-analyze/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-assess": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "97c48a69966a63c6f4a1ddfa45068fe693eed9bd67e4c9ab843d03de9045e427",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-assess/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-change": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "a17421d76e143a82dafb4aa99b8e3eb85c833a62018b314cd0e6990474a252fb",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-change/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-clarify": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "6329b08aa169c133e156407b3929c23f9993e37189fba4b14b7d2b239eabda0c",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-clarify/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-coding-standards": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "4067f663ced6136d3dd76f619d141c57e506ecb86051f4780a376e3b8f367222",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-coding-standards/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-constitution": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "85a2f61ac118f38857a6b782f9baab1035a803e39a65c7d7172cb860b5847e62",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-constitution/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-converge": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "276351ed9ea3491309c2eafbd9b7327ffefd048f4bdc42f8218ccc0d56400d85",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-converge/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-debug": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "777b6f39bd5cf6befdab5a56ed22f578c9b09deeb6603c4422815443944917a2",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-debug/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-design-ui": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "573010ba8be7ff88878d0e6e1988b10b19bce207c3e4ce8f76f6a4f343a7c1d0",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-design-ui/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-explain": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "51f10de76d11590407d4af9a057c30e559e4773b77cbea2c9d073083a9214caf",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-explain/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-implement": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "9019e35fcd658a1a54d5b6116ea1a03ffa7c43adc81b1de83e9b2b9f4a3c3625",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-implement/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-init": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "bf68566ed7a55c0c789c0eb66e4961d58e0f61b9a8d6aeb252f466d92516077d",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-init/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-plan": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "93dab957766ea664ed541cb664aaefd0ed0f513a811a9ef3290166002ef7b970",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-plan/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-specify": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "acee794ccc006903cf79d42b85294766186d52dd07b924e039ea545525839aaa",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-specify/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-structure-app": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "7992a5ccaac3e0a651ed12668e4bf8cb695b979535e1ce08b0dfdabd906258ba",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-structure-app/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-tasks": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "79d37dfab88baa4f09527f2c25c5ba68d044aa9fe9a58c690c78b2fa45761a2d",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-tasks/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-verify-ui": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "6cc1a922fa87dd9e80ef35c7bc7493cba40a5a3c15d284affa7aa9eb0ed71d4d",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-verify-ui/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    },
+    "hirebot-fe-workflow": {
+      "commit": "a2249031bcaf9f6a68494aa12b23e1bb26566815",
+      "computedHash": "9ecb17f308f6c7054f4f3644e6d13f5d7cac391cbd7332d0d0f5e895839d7ada",
+      "skillPath": "hirebot-frontend/.agents/skills/hirebot-fe-workflow/SKILL.md",
+      "source": "shubhamINT/agent_rules",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

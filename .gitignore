@@ -1,0 +1,39 @@
+# Logs
+logs
+*.log
+
+node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.env
+.env.prd
+.env.uat
+.env.production
+.env.production.*
+# Agent UI driver output
+.artifacts
+
+# hirebot-fe:start
+# Managed by the hirebot-frontend skill pack (Register the pack). Edit the pack, not this block.
+agent-tracking/board/
+agent-tracking/screenshots/latest/
+.auth/
+# Generated screenshots and recordings stay out of version control
+/agent-tracking/screenshots/
+# hirebot-fe:end
+
+# Planviewer database files
+.planviewer/
