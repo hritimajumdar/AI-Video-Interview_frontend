@@ -95,6 +95,10 @@ export function createOrbRenderer(options: OrbRendererOptions): OrbRendererHandl
     antialias: true,
     alpha: true,
     powerPreference: "high-performance",
+    // Preserve the drawing buffer so the recording compositor can drawImage()
+    // this canvas into its 2D context. The orb is small (<=240px at 2x DPR),
+    // so the extra GPU memory/overhead is negligible.
+    preserveDrawingBuffer: true,
   });
   renderer.setClearColor(0x000000, 0);
 

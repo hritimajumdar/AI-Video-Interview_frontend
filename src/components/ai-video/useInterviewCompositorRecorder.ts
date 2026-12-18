@@ -91,6 +91,53 @@ function drawBotIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, colo
   ctx.restore();
 }
 
+function isDrawableOrbCanvas(canvas: HTMLCanvasElement | null | undefined): canvas is HTMLCanvasElement {
+  if (!canvas) return false;
+  if (canvas.width <= 0 || canvas.height <= 0) return false;
+  try {
+    const gl =
+      (canvas.getContext("webgl2") as WebGL2RenderingContext | null) ||
+      (canvas.getContext("webgl") as WebGLRenderingContext | null);
+    if (gl && typeof gl.isContextLost === "function" && gl.isContextLost()) return false;
+  } catch {
+    // If context probing fails, fall back to the dimension check only.
+  }
+  return true;
+}
+
+/**
+ * Draw the live orb canvas into the compositor at the given circle. Returns
+ * true when the orb canvas was drawn; false when the caller should draw the
+ * synthetic fallback.
+ */
+export function drawOrbIntoCompositor(
+  ctx: CanvasRenderingContext2D,
+  orbCanvas: HTMLCanvasElement | null | undefined,
+  cx: number,
+  cy: number,
+  radius: number,
+): boolean {
+  if (!isDrawableOrbCanvas(orbCanvas)) return false;
+  try {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(orbCanvas, cx - radius, cy - radius, radius * 2, radius * 2);
+    ctx.restore();
+    return true;
+  } catch {
+    // drawImage can throw for a tainted or broken canvas; fall back safely.
+    try {
+      ctx.restore();
+    } catch {
+      // ignore restore errors
+    }
+    return false;
+  }
+}
+
 export function useInterviewCompositorRecorder({
   session,
   localStream,
@@ -98,6 +145,7 @@ export function useInterviewCompositorRecorder({
   room,
   isConnected,
   opfsKey = null,
+  botOrbCanvasRef,
 }: UseInterviewCompositorRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -360,6 +408,7 @@ export function useInterviewCompositorRecorder({
       // Central Orb for Pratiksha
       const orbCx = leftCardX + cardW / 2;
       const orbCy = cardY + 230;
+      const orbRadius = 60;
 
       if (isAgentSpeaking) {
         // Pulsing voice rings
@@ -376,26 +425,33 @@ export function useInterviewCompositorRecorder({
         ctx.stroke();
       }
 
-      // Inner Orb Body
-      const orbGrad = ctx.createRadialGradient(orbCx - 15, orbCy - 15, 10, orbCx, orbCy, 60);
-      if (isAgentSpeaking) {
-        orbGrad.addColorStop(0, "#00c9a7");
-        orbGrad.addColorStop(0.3, "#0e3a5e");
-        orbGrad.addColorStop(1, "#16305a");
-      } else {
-        orbGrad.addColorStop(0, "#1c4370");
-        orbGrad.addColorStop(1, "#0d203c");
+      // Inner Orb Body: draw the live Siri orb canvas when available; fall back
+      // to the synthetic bot icon when the canvas is missing/unavailable.
+      const orbCanvas = botOrbCanvasRef?.current ?? null;
+      const orbDrawn = drawOrbIntoCompositor(ctx, orbCanvas, orbCx, orbCy, orbRadius);
+      if (!orbDrawn) {
+        const orbGrad = ctx.createRadialGradient(orbCx - 15, orbCy - 15, 10, orbCx, orbCy, orbRadius);
+        if (isAgentSpeaking) {
+          orbGrad.addColorStop(0, "#00c9a7");
+          orbGrad.addColorStop(0.3, "#0e3a5e");
+          orbGrad.addColorStop(1, "#16305a");
+        } else {
+          orbGrad.addColorStop(0, "#1c4370");
+          orbGrad.addColorStop(1, "#0d203c");
+        }
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
+        ctx.fill();
+        drawBotIcon(ctx, orbCx, orbCy, isAgentSpeaking ? "#ffffff" : "#00c9a7");
       }
-      ctx.fillStyle = orbGrad;
-      ctx.beginPath();
-      ctx.arc(orbCx, orbCy, 60, 0, Math.PI * 2);
-      ctx.fill();
+
+      // Orb border (kept for both live-canvas and fallback states).
       ctx.strokeStyle = isAgentSpeaking ? "#00c9a7" : "rgba(56, 189, 248, 0.35)";
       ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
       ctx.stroke();
-
-      // Draw robot icon in orb
-      drawBotIcon(ctx, orbCx, orbCy, isAgentSpeaking ? "#ffffff" : "#00c9a7");
 
       // Status Pill below Orb
       const statusPillY = orbCy + 82;
