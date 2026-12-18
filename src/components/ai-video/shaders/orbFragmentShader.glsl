@@ -6,6 +6,7 @@ uniform float uMid;
 uniform float uTreble;
 uniform float uSpeaking;
 uniform float uIdle;
+uniform float uDim;
 uniform vec3 uColorCore;
 uniform vec3 uColorCyan;
 uniform vec3 uColorViolet;
@@ -66,7 +67,10 @@ void main() {
   // Tone shaping to keep it rich on dark backgrounds.
   lit = clamp(lit, 0.0, 1.5);
   lit = pow(lit, vec3(0.95));
-  float alpha = 0.96;
+  // uDim fades the orb for disconnected/connecting states (1 = normal).
+  float dim = clamp(uDim, 0.0, 1.0);
+  lit *= mix(0.35, 1.0, dim);
+  float alpha = mix(0.18, 0.96, dim);
 
   gl_FragColor = vec4(lit, alpha);
 }

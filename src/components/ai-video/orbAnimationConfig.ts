@@ -1,5 +1,26 @@
 export type SiriOrbMode = "idle" | "speaking" | "disabled";
 
+/**
+ * Visual states driven by the interview agent lifecycle (Phase 3).
+ * Kept separate from SiriOrbMode for backward compat; the orb accepts either.
+ */
+export type SiriOrbVisualState = "connecting" | "listening" | "thinking" | "speaking" | "disconnected";
+
+/**
+ * Resolved internal mode the renderer understands.
+ * - listening maps to the calm idle animation
+ * - connecting/thinking/disconnected get distinct treatments
+ */
+export type SiriOrbResolvedMode = SiriOrbMode | "connecting" | "listening" | "thinking" | "disconnected";
+
+export function resolveOrbMode(input: {
+  visualState?: SiriOrbVisualState | null;
+  mode?: SiriOrbMode;
+}): SiriOrbResolvedMode {
+  if (input.visualState) return input.visualState;
+  return input.mode ?? "idle";
+}
+
 export type SiriOrbPalette = {
   core: string;
   cyan: string;

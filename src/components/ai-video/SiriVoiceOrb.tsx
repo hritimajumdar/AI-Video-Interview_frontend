@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AudioAnalysisSnapshot } from "./botAudioAnalysis";
-import { DEFAULT_SIRI_ORB_CONFIG, type SiriOrbConfig, type SiriOrbMode } from "./orbAnimationConfig";
+import {
+  DEFAULT_SIRI_ORB_CONFIG,
+  resolveOrbMode,
+  type SiriOrbConfig,
+  type SiriOrbMode,
+  type SiriOrbVisualState,
+} from "./orbAnimationConfig";
 import { createOrbRenderer, type OrbRendererHandle } from "./SiriOrbCanvas";
 
 export type SiriVoiceOrbProps = {
@@ -8,8 +14,13 @@ export type SiriVoiceOrbProps = {
   metricsRef?: React.RefObject<AudioAnalysisSnapshot | null | undefined>;
   /** Optional snapshot getter (same contract as Phase 1 hook). */
   getSnapshot?: () => AudioAnalysisSnapshot | null | undefined;
-  /** Visual mode. Defaults to "idle". */
+  /** Visual mode. Defaults to "idle". Preserved for backward compat. */
   mode?: SiriOrbMode;
+  /**
+   * Phase 3 agent visual state. When provided, takes precedence over `mode`.
+   * Maps LiveKit agent lifecycle to orb visuals.
+   */
+  visualState?: SiriOrbVisualState | null;
   /** Container class name. */
   className?: string;
   /** Container inline style (width/height etc.). */
@@ -39,6 +50,7 @@ export function SiriVoiceOrb({
   metricsRef,
   getSnapshot,
   mode = "idle",
+  visualState = null,
   className,
   style,
   ariaLabel = "AI voice orb",
@@ -54,6 +66,7 @@ export function SiriVoiceOrb({
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotion());
 
   const mergedConfig = useMemo(() => ({ ...DEFAULT_SIRI_ORB_CONFIG, ...(config ?? {}) }), [config]);
+  const resolved = resolveOrbMode({ visualState, mode });
 
   // Listen for reduced-motion preference changes.
   useEffect(() => {
@@ -81,6 +94,7 @@ export function SiriVoiceOrb({
         canvas,
         config: mergedConfig,
         mode,
+        visualState,
         reducedMotion,
         metrics: {
           metricsRef: metricsSourceRef.current.metricsRef,
@@ -122,6 +136,11 @@ export function SiriVoiceOrb({
     rendererRef.current?.setMode(mode);
   }, [mode]);
 
+  // Sync visual state without recreating renderer.
+  useEffect(() => {
+    rendererRef.current?.setVisualState(visualState ?? null);
+  }, [visualState]);
+
   // Sync reduced motion.
   useEffect(() => {
     rendererRef.current?.setReducedMotion(reducedMotion);
@@ -131,8 +150,6 @@ export function SiriVoiceOrb({
   useEffect(() => {
     rendererRef.current?.setMetricsSource({ metricsRef, getSnapshot });
   }, [metricsRef, getSnapshot]);
-
-  const isStatic = mode === "disabled" || reducedMotion;
 
   return (
     <div
@@ -151,6 +168,8 @@ export function SiriVoiceOrb({
       role="img"
       aria-label={ariaLabel}
       data-orb-mode={mode}
+      data-orb-visual-state={visualState ?? undefined}
+      data-orb-resolved={resolved}
       data-orb-renderer={webglOk ? "webgl" : "fallback"}
     >
       {webglOk ? (
@@ -168,8 +187,9 @@ export function SiriVoiceOrb({
             background:
               "radial-gradient(65% 65% at 35% 30%, #7df2ff 0%, #4a7dff 28%, #7a4bff 52%, #ff4fd8 78%, #1a1f4a 100%)",
             boxShadow: "0 0 40px rgba(77,232,255,0.35), 0 0 80px rgba(139,92,246,0.25)",
-            transform: isStatic ? "scale(1)" : undefined,
-            transition: "transform 300ms ease",
+            transform: resolved === "disconnected" ? "scale(0.96)" : "scale(1)",
+            opacity: resolved === "disconnected" ? 0.35 : resolved === "connecting" ? 0.75 : 1,
+            transition: "transform 300ms ease, opacity 300ms ease",
           }}
         />
       )}
