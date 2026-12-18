@@ -1,0 +1,7 @@
+﻿- [x] 1. Deps/config
+- [x] 2. Orb config + shaders
+- [x] 3. Renderer core
+- [x] 4. React wrapper
+- [x] 5. Preview route
+- [x] 6. Tests (vitest)
+- [x] 7. Verify (tsc pre-existing errors only; tests pass; build passes)
