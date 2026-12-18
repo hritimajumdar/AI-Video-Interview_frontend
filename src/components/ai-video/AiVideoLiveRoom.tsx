@@ -1,5 +1,9 @@
-import { useEffect, useRef } from "react";
-import { useConnectionState, useRoomContext } from "@livekit/components-react";
+﻿import { useEffect, useRef } from "react";
+import {
+  useConnectionState,
+  useRoomContext,
+  useVoiceAssistant,
+} from "@livekit/components-react";
 import { VoiceAssistantControlBar } from "@livekit/components-react/prefabs";
 import "@livekit/components-styles";
 import { Bot, Camera, RefreshCw, ShieldCheck, Radio } from "lucide-react";
@@ -8,6 +12,11 @@ import { resolveInterviewCompany } from "@/lib/aiVideoInterviewApi";
 import { useInterviewCompositorRecorder, type RecordingResult } from "./useInterviewCompositorRecorder";
 import { useAiVideoCaptions } from "./useAiVideoCaptions";
 import { AiVideoCaptionsOverlay } from "./AiVideoCaptionsOverlay";
+
+const TALKING_CLIP_SRC = "/PratikshaTalking.mp4";
+const TALKING_CLIP_FRAGMENT_START = 1;
+const TALKING_CLIP_FRAGMENT_END = 5;
+const LISTENING_CLIP_SRC = "/PratikshaListening.mp4";
 
 type AiVideoLiveRoomProps = {
   session: AiVideoSessionInfo;
@@ -18,9 +27,170 @@ type AiVideoLiveRoomProps = {
   onRegisterRecorder?: (controller: { stop: () => Promise<RecordingResult> }) => void;
 };
 
+type ClipPlaybackOptions = {
+  mode: "boomerang" | "loopRange";
+  start?: number;
+  end?: number;
+};
+
+/**
+ * Plays a muted clip either as a full boomerang loop (forward then reverse),
+ * or as a forward loop over a specific [start, end] fragment.
+ */
+function useClipPlayback(
+  ref: React.RefObject<HTMLVideoElement>,
+  options: ClipPlaybackOptions,
+) {
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+
+    const start = options.start ?? 0;
+    const end = options.end;
+
+    let direction: 1 | -1 = 1;
+    let rafId = 0;
+    let lastTs = 0;
+
+    const stopRaf = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    };
+
+    const ensureStart = () => {
+      if (!Number.isFinite(video.currentTime) || video.currentTime < start) {
+        video.currentTime = start;
+      }
+      if (end != null && video.currentTime >= end) {
+        video.currentTime = start;
+      }
+    };
+
+    const playForward = () => {
+      direction = 1;
+      lastTs = 0;
+      if (options.mode === "loopRange") ensureStart();
+      const p = video.play();
+      if (p && typeof (p as Promise<void>).catch === "function") {
+        void (p as Promise<void>).catch(() => {});
+      }
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    const beginReverse = () => {
+      if (options.mode !== "boomerang") return;
+      if (direction === -1) return;
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+
+      direction = -1;
+      lastTs = 0;
+      video.pause();
+
+      const rangeEnd = end ?? video.duration;
+      if (video.currentTime >= rangeEnd - 0.02) {
+        video.currentTime = Math.max(start, rangeEnd - 0.03);
+      }
+
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    const tick = (ts: number) => {
+      const el = ref.current;
+      if (!el) {
+        rafId = 0;
+        return;
+      }
+
+      const rangeEnd = end ?? el.duration;
+
+      if (options.mode === "loopRange") {
+        if (Number.isFinite(rangeEnd) && rangeEnd > start) {
+          if (el.currentTime < start) {
+            el.currentTime = start;
+          } else if (el.currentTime >= rangeEnd - 0.02) {
+            // Loop the fragment instantly.
+            el.currentTime = start;
+            if (el.paused) {
+              const p = el.play();
+              if (p && typeof (p as Promise<void>).catch === "function") {
+                void (p as Promise<void>).catch(() => {});
+              }
+            }
+          }
+        }
+      } else if (direction === 1) {
+        // Watch end of forward playback with frame precision for an instant turnaround.
+        if (Number.isFinite(rangeEnd) && rangeEnd > start && rangeEnd - el.currentTime <= 0.05) {
+          beginReverse();
+        }
+      } else {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min((ts - lastTs) / 1000, 0.08);
+        lastTs = ts;
+
+        const nextTime = el.currentTime - dt;
+        if (nextTime <= start + 0.02) {
+          el.currentTime = start;
+          direction = 1;
+          lastTs = 0;
+          const p = el.play();
+          if (p && typeof (p as Promise<void>).catch === "function") {
+            void (p as Promise<void>).catch(() => {});
+          }
+        } else {
+          el.currentTime = nextTime;
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onEnded = () => {
+      if (options.mode === "loopRange") {
+        video.currentTime = start;
+        playForward();
+        return;
+      }
+      beginReverse();
+    };
+
+    const onLoaded = () => {
+      if (options.mode === "loopRange") ensureStart();
+      if (video.paused) {
+        playForward();
+      } else if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    video.addEventListener("ended", onEnded);
+    video.addEventListener("loadeddata", onLoaded);
+    video.addEventListener("canplay", onLoaded);
+
+    if (video.readyState >= 2) {
+      onLoaded();
+    } else {
+      playForward();
+      video.load();
+    }
+
+    return () => {
+      stopRaf();
+      video.removeEventListener("ended", onEnded);
+      video.removeEventListener("loadeddata", onLoaded);
+      video.removeEventListener("canplay", onLoaded);
+    };
+  }, [ref, options.mode, options.start, options.end]);
+}
+
 /**
  * In-room UI for the AI Video Interview.
- * Layout: AI interviewer orb (left/top) + candidate camera self-view (right/bottom).
+ * Layout: candidate full view + AI interviewer PiP (bottom-right).
+ * The PiP plays Pratiksha clips: talking (1s-5s fragment loop) when the bot
+ * speaks, listening (boomerang loop) when the candidate speaks or when neither speaks.
  * Audio is handled by <RoomAudioRenderer> in the parent (Pratiksha speaks via LiveKit).
  * Video is captured via a studio-grade 1280x720 canvas compositor combining Pratiksha's
  * reactive avatar orb, candidate's live camera, and mixed audio from both participants.
@@ -40,6 +210,22 @@ export function AiVideoLiveRoom({
   const { tenant: tenantName, client: hiringClientName } = resolveInterviewCompany(session);
   const videoRef = useRef<HTMLVideoElement>(null);
   const room = useRoomContext();
+
+  // Bot speaking state (agent). Clip rule:
+  // - bot speaking => talking clip
+  // - candidate speaking or neither speaking => listening clip (default)
+  const { state: agentState } = useVoiceAssistant();
+  const isBotSpeaking = agentState === "speaking";
+  const showTalkingClip = isConnected && isBotSpeaking;
+
+  const talkingVideoRef = useRef<HTMLVideoElement>(null);
+  const listeningVideoRef = useRef<HTMLVideoElement>(null);
+  useClipPlayback(talkingVideoRef, {
+    mode: "loopRange",
+    start: TALKING_CLIP_FRAGMENT_START,
+    end: TALKING_CLIP_FRAGMENT_END,
+  });
+  useClipPlayback(listeningVideoRef, { mode: "boomerang" });
 
   // Attach local camera stream to the self-view element
   useEffect(() => {
@@ -170,50 +356,108 @@ export function AiVideoLiveRoom({
             position: "absolute",
             right: 20,
             bottom: 20,
-            width: "clamp(96px, 12vw, 132px)",
+            width: "clamp(80px, 10vw, 120px)",
             aspectRatio: "1 / 1",
             borderRadius: "50%",
             overflow: "hidden",
             background: "linear-gradient(180deg, #13284a 0%, #0f1f3d 100%)",
             border: "2px solid #ffffff24",
-            boxShadow: isConnected ? "0 0 0 3px #00c9a722, 0 10px 28px rgba(0,0,0,0.35)" : "0 10px 28px rgba(0,0,0,0.35)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            textAlign: "center",
-            padding: 10,
+            boxShadow: isConnected
+              ? "0 0 0 3px #00c9a722, 0 10px 28px rgba(0,0,0,0.35)"
+              : "0 10px 28px rgba(0,0,0,0.35)",
             zIndex: 3,
           }}
         >
+          {/* Talking (1s-5s loop) when bot speaks; listening boomerang otherwise. */}
+          <video
+            ref={talkingVideoRef}
+            src={TALKING_CLIP_SRC}
+            muted
+            autoPlay
+            playsInline
+            preload="auto"
+            aria-hidden={!showTalkingClip}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: "40% 50%",
+              display: "block",
+              opacity: showTalkingClip ? 1 : 0,
+              transition: "opacity 180ms ease-in-out",
+            }}
+          />
+          <video
+            ref={listeningVideoRef}
+            src={LISTENING_CLIP_SRC}
+            muted
+            autoPlay
+            playsInline
+            preload="auto"
+            aria-hidden={showTalkingClip}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: "40% 50%",
+              display: "block",
+              opacity: showTalkingClip ? 0 : 1,
+              transition: "opacity 180ms ease-in-out",
+            }}
+          />
+
+          {/* Subtle ring/glow overlay so the circular PiP keeps its depth */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: 0,
+              borderRadius: "50%",
+              boxShadow: isConnected ? "inset 0 0 0 2px #00c9a733" : "inset 0 0 0 2px #ffffff14",
+              pointerEvents: "none",
+            }}
+          />
+
+          {/* Connecting overlay (keeps current feedback while room secures) */}
+          {!isConnected && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "rgba(15, 31, 61, 0.35)",
+                color: "#cbd5e1",
+                pointerEvents: "none",
+              }}
+            >
+              <RefreshCw className="spin" size={22} strokeWidth={1.5} />
+            </div>
+          )}
+
+          {/* Name label overlay */}
           <div
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: "50%",
-              display: "grid",
-              placeItems: "center",
-              background: isConnected ? "radial-gradient(circle, #0e3a5e 0%, #16305a 100%)" : "#16305a",
-              border: "3px solid #ffffff12",
-              boxShadow: isConnected ? "0 0 18px #00c9a740" : "none",
-              transition: "box-shadow 0.3s ease",
-              color: "#00c9a7",
-              flexShrink: 0,
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              padding: "18px 6px 8px",
+              background: "linear-gradient(180deg, rgba(10,22,40,0) 0%, rgba(10,22,40,0.78) 100%)",
+              textAlign: "center",
+              pointerEvents: "none",
             }}
           >
-            {isConnected ? (
-              <Bot size={24} strokeWidth={1.5} color="#00c9a7" />
-            ) : (
-              <RefreshCw className="spin" size={20} strokeWidth={1.5} color="#4a90a4" />
-            )}
-          </div>
-          <div style={{ minWidth: 0, width: "100%" }}>
             <p
               style={{
                 color: "#fff",
                 fontWeight: 700,
-                fontSize: "0.72rem",
+                fontSize: "0.68rem",
                 margin: 0,
                 lineHeight: 1.2,
                 whiteSpace: "nowrap",
@@ -221,12 +465,12 @@ export function AiVideoLiveRoom({
                 textOverflow: "ellipsis",
               }}
             >
-              {isConnected ? "Pratiksha" : "Connecting…"}
+              {isConnected ? "Pratiksha" : "Connecting..."}
             </p>
             <p
               style={{
-                color: "#94a3b8",
-                fontSize: "0.6rem",
+                color: "#d7e3f3",
+                fontSize: "0.56rem",
                 margin: "2px 0 0",
                 lineHeight: 1.2,
                 whiteSpace: "nowrap",
@@ -252,3 +496,5 @@ export function AiVideoLiveRoom({
     </main>
   );
 }
+
+
