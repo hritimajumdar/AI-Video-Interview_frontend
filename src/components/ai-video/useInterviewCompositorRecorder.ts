@@ -18,6 +18,11 @@ export interface UseInterviewCompositorRecorderProps {
   isConnected: boolean;
   /** Admission token: MediaRecorder slices are mirrored to OPFS under this key. */
   opfsKey?: string | null;
+  /**
+   * Phase 5 hook point: live orb canvas element (SiriVoiceOrb) to be drawn into
+   * the compositor in place of the synthetic bot icon. Not used in Phase 4.
+   */
+  botOrbCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
 }
 
 function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

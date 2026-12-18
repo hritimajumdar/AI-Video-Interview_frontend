@@ -29,6 +29,12 @@ export type SiriVoiceOrbProps = {
   ariaLabel?: string;
   /** Optional config overrides. */
   config?: Partial<SiriOrbConfig>;
+  /**
+   * Optional external ref that receives the internal WebGL canvas element.
+   * Exposed for the recording compositor (Phase 5) so it can draw the live orb
+   * without coupling to component internals. Null when WebGL is unavailable.
+   */
+  canvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
 };
 
 function canUseWebGL(): boolean {
@@ -55,6 +61,7 @@ export function SiriVoiceOrb({
   style,
   ariaLabel = "AI voice orb",
   config,
+  canvasRef: externalCanvasRef,
 }: SiriVoiceOrbProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -86,7 +93,11 @@ export function SiriVoiceOrb({
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
-    if (!canvas || !container || !webglOk) return;
+    if (!canvas || !container || !webglOk) {
+      if (externalCanvasRef) externalCanvasRef.current = null;
+      return;
+    }
+    if (externalCanvasRef) externalCanvasRef.current = canvas;
 
     let handle: OrbRendererHandle | null = null;
     try {
@@ -126,6 +137,9 @@ export function SiriVoiceOrb({
       ro.disconnect();
       handle?.dispose();
       if (rendererRef.current === handle) rendererRef.current = null;
+      if (externalCanvasRef && externalCanvasRef.current === canvas) {
+        externalCanvasRef.current = null;
+      }
     };
     // mergedConfig identity changes only when config prop changes; mode/reducedMotion synced below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
