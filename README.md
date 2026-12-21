@@ -33,3 +33,15 @@ Frontend: `http://localhost:5173`
 - Browser will ask for camera/microphone permissions.
 - For real interviews, use HTTPS/WSS and real credentials.
 - No production tenant auth/Mongo/S3 is required in this lab.
+
+## Independent LiveKit Lab (Phase 3C-B)
+
+Separate test mode for screen-share publishing to an independent LiveKit room (no VoiceKit, no AI interview flow).
+
+- Route: http://localhost:5173/livekit-lab
+- Creates a lab session via backend POST /api/lab/livekit/sessions
+- Connects to the returned LiveKit wsUrl + candidate token
+- Reuses the existing screen-share hook to publish a Track.Source.ScreenShare track
+- Does not call VoiceKit join endpoints
+
+Use this with the Python Screen Intelligence observer (Phase 3C-B) to verify screen-share frames are received.

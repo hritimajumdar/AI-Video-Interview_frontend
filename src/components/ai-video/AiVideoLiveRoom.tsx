@@ -2,7 +2,7 @@
 import { useConnectionState, useRoomContext } from "@livekit/components-react";
 import { VoiceAssistantControlBar } from "@livekit/components-react/prefabs";
 import "@livekit/components-styles";
-import { Bot, Camera, Radio } from "lucide-react";
+import { Bot, Camera, MonitorOff, MonitorUp, Radio } from "lucide-react";
 import type { AiVideoSessionInfo } from "@/lib/aiVideoInterviewApi";
 import { useInterviewCompositorRecorder, type RecordingResult } from "./useInterviewCompositorRecorder";
 import { useAiVideoCaptions } from "./useAiVideoCaptions";
@@ -10,6 +10,7 @@ import { AiVideoCaptionsOverlay } from "./AiVideoCaptionsOverlay";
 import { useBotAudioVisualizer } from "./useBotAudioVisualizer";
 import { useAgentVisualState } from "./useAgentVisualState";
 import { SiriVoiceOrb } from "./SiriVoiceOrb";
+import { useScreenShare } from "./useScreenShare";
 import type { AgentVisualState } from "./aiVideoVisualState.types";
 
 type AiVideoLiveRoomProps = {
@@ -68,12 +69,28 @@ export function AiVideoLiveRoom({
   const agentVisual = useAgentVisualState({ audio: botAudio });
   const stateLabel = formatAgentStateLabel(agentVisual.visualState, agentVisual.transitionReason);
 
-  // Attach local camera stream to the self-view element
+  // Screen sharing (isolated; does not touch webcam/mic/recording).
+  const {
+    startScreenShare,
+    stopScreenShare,
+    isScreenSharing,
+    screenShareStatus,
+    screenVideoRef,
+    screenVideoElementRef,
+    screenShareError,
+  } = useScreenShare();
+
+  // Attach local camera stream to the self-view element.
+  // Re-run when layout changes so the remounted video element gets the stream.
   useEffect(() => {
-    if (videoRef.current && localStream) {
-      videoRef.current.srcObject = localStream;
+    const el = videoRef.current;
+    if (el && localStream) {
+      if (el.srcObject !== localStream) {
+        el.srcObject = localStream;
+      }
+      void el.play?.().catch(() => {});
     }
-  }, [localStream]);
+  }, [localStream, isScreenSharing]);
 
   // Dual-participant composite recorder (both participants visible + mixed audio)
   const { isRecording, stopRecording } = useInterviewCompositorRecorder({
@@ -85,6 +102,8 @@ export function AiVideoLiveRoom({
     opfsKey,
     // Phase 5 will draw this canvas into the compositor; ref is stable.
     botOrbCanvasRef: orbCanvasRef,
+    // Phase 2C: active screen-share video (drawn as primary when ready).
+    screenShareVideoRef: screenVideoElementRef,
   });
 
   // Live bot captions from the agent's transcription stream
@@ -98,6 +117,16 @@ export function AiVideoLiveRoom({
 
   const isSpeaking = agentVisual.visualState === "speaking";
   const isDisconnected = agentVisual.visualState === "disconnected";
+  const isScreenShareStarting = screenShareStatus === "starting";
+  const showScreenShareControls = isConnected;
+
+  const handleScreenShareClick = () => {
+    if (isScreenSharing) {
+      void stopScreenShare();
+    } else {
+      void startScreenShare();
+    }
+  };
 
   return (
     <main className="web-call-root call-shell" style={{ display: "grid", gridTemplateRows: "auto 1fr auto", background: "#0f1f3d", position: "relative" }}>
@@ -129,7 +158,7 @@ export function AiVideoLiveRoom({
           <div className="connection" aria-live="polite">
             <Radio size={15} />
             <span>{isConnected ? "Connected" : "Connecting"}</span>
-            <b>•</b>
+            <b></b>
             <span>{isConnected ? "Live" : "Securing"}</span>
           </div>
         </div>
@@ -144,56 +173,176 @@ export function AiVideoLiveRoom({
           background: "#0a1628",
         }}
       >
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "block",
-            objectFit: "cover",
-            transform: "scaleX(-1)", // mirror
-          }}
-        />
-        {!localStream && (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-              color: "#475569",
-              background: "#0a1628",
-            }}
-          >
-            <Camera size={40} />
-            <span style={{ fontSize: "0.85rem" }}>Camera unavailable</span>
-          </div>
-        )}
+        {isScreenSharing ? (
+          <div className="ai-video-screen-layout" style={{ display: "flex", width: "100%", height: "100%", minHeight: 0 }}>
+            {/* Shared screen (main, ~75%) */}
+            <section
+              aria-label="Shared screen"
+              style={{
+                flex: "3 1 0",
+                minWidth: 0,
+                minHeight: 0,
+                position: "relative",
+                background: "#050b14",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 8,
+              }}
+            >
+              <video
+                ref={screenVideoRef}
+                autoPlay
+                playsInline
+                muted
+                data-testid="screen-share-video"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  display: "block",
+                  objectFit: "contain",
+                  background: "#050b14",
+                  borderRadius: 8,
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  top: 16,
+                  left: 16,
+                  background: "rgba(0,0,0,0.6)",
+                  backdropFilter: "blur(6px)",
+                  color: "#e2e8f0",
+                  fontSize: "0.75rem",
+                  padding: "6px 12px",
+                  borderRadius: 20,
+                  border: "1px solid #ffffff18",
+                  zIndex: 2,
+                }}
+              >
+                Shared Screen
+              </div>
+            </section>
 
-        {/* Candidate name tag */}
-        <div
-          style={{
-            position: "absolute",
-            top: 16,
-            left: 16,
-            background: "rgba(0,0,0,0.6)",
-            backdropFilter: "blur(6px)",
-            color: "#e2e8f0",
-            fontSize: "0.75rem",
-            padding: "6px 12px",
-            borderRadius: 20,
-            border: "1px solid #ffffff18",
-            zIndex: 2,
-          }}
-        >
-          {session.candidateName} (You)
-        </div>
+            {/* Candidate webcam (secondary, ~25%) */}
+            <section
+              aria-label="Candidate camera"
+              style={{
+                flex: "1 1 240px",
+                minWidth: 0,
+                minHeight: 0,
+                position: "relative",
+                background: "#0a1628",
+                borderLeft: "1px solid #ffffff12",
+              }}
+            >
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                data-testid="candidate-camera-video"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  display: "block",
+                  objectFit: "cover",
+                  transform: "scaleX(-1)", // mirror
+                  background: "#0a1628",
+                }}
+              />
+              {!localStream && (
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    color: "#475569",
+                    background: "#0a1628",
+                  }}
+                >
+                  <Camera size={32} />
+                  <span style={{ fontSize: "0.8rem" }}>Camera unavailable</span>
+                </div>
+              )}
+              <div
+                style={{
+                  position: "absolute",
+                  top: 12,
+                  left: 12,
+                  background: "rgba(0,0,0,0.6)",
+                  backdropFilter: "blur(6px)",
+                  color: "#e2e8f0",
+                  fontSize: "0.72rem",
+                  padding: "5px 10px",
+                  borderRadius: 20,
+                  border: "1px solid #ffffff18",
+                  zIndex: 2,
+                }}
+              >
+                {session.candidateName} (You)
+              </div>
+            </section>
+          </div>
+        ) : (
+          <>
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              data-testid="candidate-camera-video"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "block",
+                objectFit: "cover",
+                transform: "scaleX(-1)", // mirror
+              }}
+            />
+            {!localStream && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  color: "#475569",
+                  background: "#0a1628",
+                }}
+              >
+                <Camera size={40} />
+                <span style={{ fontSize: "0.85rem" }}>Camera unavailable</span>
+              </div>
+            )}
+
+            {/* Candidate name tag */}
+            <div
+              style={{
+                position: "absolute",
+                top: 16,
+                left: 16,
+                background: "rgba(0,0,0,0.6)",
+                backdropFilter: "blur(6px)",
+                color: "#e2e8f0",
+                fontSize: "0.75rem",
+                padding: "6px 12px",
+                borderRadius: 20,
+                border: "1px solid #ffffff18",
+                zIndex: 2,
+              }}
+            >
+              {session.candidateName} (You)
+            </div>
+          </>
+        )}
 
         {/* AI interviewer PiP (bottom-right) - Siri orb */}
         <aside
@@ -292,11 +441,61 @@ export function AiVideoLiveRoom({
       </div>
 
       {/* Controls */}
-      <div style={{ padding: "18px 28px 24px", borderTop: "1px solid #ffffff10", display: "flex", justifyContent: "center" }}>
-        <div className="livekit-controls">
-          <VoiceAssistantControlBar controls={{ microphone: true, leave: true }} />
+      <div style={{ padding: "18px 28px 24px", borderTop: "1px solid #ffffff10", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        {screenShareError && (
+          <div role="alert" style={{ color: "#fca5a5", fontSize: "0.8rem", textAlign: "center", maxWidth: 520 }}>
+            {screenShareError}
+          </div>
+        )}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
+          {showScreenShareControls && (
+            <button
+              type="button"
+              onClick={handleScreenShareClick}
+              disabled={isScreenShareStarting}
+              aria-pressed={isScreenSharing}
+              aria-label={isScreenSharing ? "Stop sharing screen" : "Share your screen"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 16px",
+                borderRadius: 10,
+                border: "1px solid " + (isScreenSharing ? "rgba(248,113,113,0.45)" : "rgba(148,163,184,0.28)"),
+                background: isScreenSharing ? "rgba(239,68,68,0.14)" : "rgba(15,23,42,0.55)",
+                color: isScreenSharing ? "#fca5a5" : "#e2e8f0",
+                fontSize: "0.86rem",
+                fontWeight: 600,
+                cursor: isScreenShareStarting ? "not-allowed" : "pointer",
+                opacity: isScreenShareStarting ? 0.7 : 1,
+              }}
+            >
+              {isScreenSharing ? <MonitorOff size={16} /> : <MonitorUp size={16} />}
+              <span>{isScreenShareStarting ? "Starting share..." : isScreenSharing ? "Stop Sharing" : "Share Screen"}</span>
+            </button>
+          )}
+          <div className="livekit-controls">
+            <VoiceAssistantControlBar controls={{ microphone: true, leave: true }} />
+          </div>
         </div>
       </div>
+
+      <style>{`
+        @media (max-width: 900px) {
+          .ai-video-screen-layout {
+            flex-direction: column !important;
+          }
+          .ai-video-screen-layout > section {
+            flex: 1 1 50% !important;
+            min-height: 180px;
+            border-left: none !important;
+          }
+          .ai-video-screen-layout > section + section {
+            border-top: 1px solid #ffffff12;
+          }
+        }
+      `}</style>
     </main>
   );
 }
+

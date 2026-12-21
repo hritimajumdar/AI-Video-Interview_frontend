@@ -23,6 +23,11 @@ export interface UseInterviewCompositorRecorderProps {
    * the compositor in place of the synthetic bot icon. Not used in Phase 4.
    */
   botOrbCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
+  /**
+   * Active screen-share video element (Phase 2C). When it has a ready frame,
+   * the compositor renders it as the primary content and the webcam as PiP.
+   */
+  screenShareVideoRef?: React.RefObject<HTMLVideoElement | null>;
 }
 
 function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -105,6 +110,53 @@ function isDrawableOrbCanvas(canvas: HTMLCanvasElement | null | undefined): canv
   return true;
 }
 
+export function isDrawableVideo(video: HTMLVideoElement | null | undefined): video is HTMLVideoElement {
+  if (!video) return false;
+  if (video.readyState < 2) return false;
+  if (video.videoWidth <= 0 || video.videoHeight <= 0) return false;
+  return true;
+}
+
+export function computeContainRect(
+  sourceW: number,
+  sourceH: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): { dx: number; dy: number; dw: number; dh: number } {
+  const scale = Math.min(w / sourceW, h / sourceH);
+  const dw = sourceW * scale;
+  const dh = sourceH * scale;
+  const dx = x + (w - dw) / 2;
+  const dy = y + (h - dh) / 2;
+  return { dx, dy, dw, dh };
+}
+
+/**
+ * Draw a video inside a box using "contain" fit (no stretching/distortion),
+ * centered and letterboxed. Returns the drawn rect.
+ */
+export function drawVideoContain(
+  ctx: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): { dx: number; dy: number; dw: number; dh: number } {
+  const rect = computeContainRect(video.videoWidth, video.videoHeight, x, y, w, h);
+  ctx.drawImage(video, rect.dx, rect.dy, rect.dw, rect.dh);
+  return rect;
+}
+
+export const SCREEN_SHARE_LAYOUT = {
+  canvas: { width: 1280, height: 720 },
+  screen: { x: 35, y: 86, w: 940, h: 560 },
+  webcam: { x: 995, y: 86, w: 250, h: 190 },
+  orb: { x: 995, y: 296, w: 250, h: 350 },
+} as const;
+
 /**
  * Draw the live orb canvas into the compositor at the given circle. Returns
  * true when the orb canvas was drawn; false when the caller should draw the
@@ -146,6 +198,7 @@ export function useInterviewCompositorRecorder({
   isConnected,
   opfsKey = null,
   botOrbCanvasRef,
+  screenShareVideoRef,
 }: UseInterviewCompositorRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -169,6 +222,8 @@ export function useInterviewCompositorRecorder({
   localStreamRef.current = localStream;
   const opfsKeyRef = useRef(opfsKey);
   opfsKeyRef.current = opfsKey;
+  const screenShareVideoRefRef = useRef(screenShareVideoRef);
+  screenShareVideoRefRef.current = screenShareVideoRef;
 
   // One recording per page visit: arm on the first connection and keep every
   // recording resource alive through Reconnecting/Reconnected/Disconnected.
@@ -380,214 +435,425 @@ export function useInterviewCompositorRecorder({
       ctx.font = "bold 12px monospace";
       ctx.fillText("REC • LIVE", 1184, 40);
 
-      // ── C. Split Cards (Y: 86 to 646, Height: 560) ──
+      // ── C. Main content (Y: 86 to 646, Height: 560) ──
       const cardY = 86;
       const cardH = 560;
-      const cardW = 585;
-      const leftCardX = 35;
-      const rightCardX = 660;
-
-      // ── LEFT CARD: Pratiksha (AI Interviewer) ──
-      drawRoundedRect(ctx, leftCardX, cardY, cardW, cardH, 18);
-      ctx.fillStyle = "#0f1f38";
-      ctx.fill();
-      ctx.strokeStyle = isAgentSpeaking ? "rgba(0, 201, 167, 0.5)" : "rgba(56, 189, 248, 0.25)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // Top pill: AI INTERVIEWER
-      ctx.fillStyle = "rgba(0, 201, 167, 0.12)";
-      drawRoundedRect(ctx, leftCardX + 24, cardY + 20, 130, 26, 13);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(0, 201, 167, 0.3)";
-      ctx.stroke();
-      ctx.fillStyle = "#00c9a7";
-      ctx.font = "bold 11px 'Inter', sans-serif";
-      ctx.fillText("AI INTERVIEWER", leftCardX + 36, cardY + 37);
-
-      // Central Orb for Pratiksha
-      const orbCx = leftCardX + cardW / 2;
-      const orbCy = cardY + 230;
-      const orbRadius = 60;
-
-      if (isAgentSpeaking) {
-        // Pulsing voice rings
-        const pulseFactor = Math.min(1.4, 1 + agentVol / 50);
-        ctx.strokeStyle = "rgba(0, 201, 167, 0.25)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(orbCx, orbCy, 88 * pulseFactor, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = "rgba(0, 201, 167, 0.45)";
-        ctx.beginPath();
-        ctx.arc(orbCx, orbCy, 74 * pulseFactor, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Inner Orb Body: draw the live Siri orb canvas when available; fall back
-      // to the synthetic bot icon when the canvas is missing/unavailable.
-      const orbCanvas = botOrbCanvasRef?.current ?? null;
-      const orbDrawn = drawOrbIntoCompositor(ctx, orbCanvas, orbCx, orbCy, orbRadius);
-      if (!orbDrawn) {
-        const orbGrad = ctx.createRadialGradient(orbCx - 15, orbCy - 15, 10, orbCx, orbCy, orbRadius);
-        if (isAgentSpeaking) {
-          orbGrad.addColorStop(0, "#00c9a7");
-          orbGrad.addColorStop(0.3, "#0e3a5e");
-          orbGrad.addColorStop(1, "#16305a");
-        } else {
-          orbGrad.addColorStop(0, "#1c4370");
-          orbGrad.addColorStop(1, "#0d203c");
-        }
-        ctx.fillStyle = orbGrad;
-        ctx.beginPath();
-        ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
-        ctx.fill();
-        drawBotIcon(ctx, orbCx, orbCy, isAgentSpeaking ? "#ffffff" : "#00c9a7");
-      }
-
-      // Orb border (kept for both live-canvas and fallback states).
-      ctx.strokeStyle = isAgentSpeaking ? "#00c9a7" : "rgba(56, 189, 248, 0.35)";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Status Pill below Orb
-      const statusPillY = orbCy + 82;
-      const statusText = isAgentSpeaking ? "Speaking..." : "Listening to candidate...";
-      ctx.font = "600 12px 'Inter', sans-serif";
-      const statusWidth = ctx.measureText(statusText).width;
-      const sPillW = statusWidth + 34;
-      const sPillX = orbCx - sPillW / 2;
-
-      ctx.fillStyle = isAgentSpeaking ? "rgba(16, 185, 129, 0.15)" : "rgba(56, 189, 248, 0.12)";
-      drawRoundedRect(ctx, sPillX, statusPillY, sPillW, 28, 14);
-      ctx.fill();
-      ctx.strokeStyle = isAgentSpeaking ? "rgba(16, 185, 129, 0.4)" : "rgba(56, 189, 248, 0.3)";
-      ctx.stroke();
-
-      // Dot
-      ctx.fillStyle = isAgentSpeaking ? "#10b981" : "#38bdf8";
-      ctx.beginPath();
-      ctx.arc(sPillX + 16, statusPillY + 14, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = isAgentSpeaking ? "#10b981" : "#e0f2fe";
-      ctx.fillText(statusText, sPillX + 26, statusPillY + 18);
-
-      // Pratiksha Details
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 22px 'Inter', sans-serif";
-      ctx.fillText("Pratiksha", orbCx, cardY + 410);
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "14px 'Inter', sans-serif";
-      ctx.fillText("Talent Acquisition Specialist", orbCx, cardY + 438);
-
-      // Tenant + hiring client under the bot name. Session-driven: the client
-      // shows only when it differs from the tenant; nothing renders when the
-      // tenant is unknown (never a hard-coded brand).
       const { tenant: overlayTenant, client: overlayClient } = resolveInterviewCompany(sessionRef.current);
       const trunc = (value: string, max: number) =>
         value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
-      if (overlayTenant) {
-        ctx.fillStyle = "#00c9a7";
-        ctx.font = "600 13px 'Inter', sans-serif";
-        ctx.fillText(trunc(overlayTenant, 42), orbCx, cardY + 462);
-      }
-      if (overlayTenant && overlayClient) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "12px 'Inter', sans-serif";
-        ctx.fillText(trunc(`On behalf of ${overlayClient}`, 46), orbCx, cardY + 482);
-      }
-      ctx.textAlign = "left";
 
-      // ── RIGHT CARD: Candidate ──
-      drawRoundedRect(ctx, rightCardX, cardY, cardW, cardH, 18);
-      ctx.fillStyle = "#0a1628";
-      ctx.fill();
-      ctx.strokeStyle = isCandSpeaking ? "rgba(56, 189, 248, 0.6)" : "rgba(255, 255, 255, 0.12)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      const screenVideoEl = screenShareVideoRefRef.current?.current ?? null;
+      const showScreenShare = isDrawableVideo(screenVideoEl);
 
-      // Candidate live video feed
-      const videoEl = candidateVideoRef.current;
-      const vPad = 12;
-      const vX = rightCardX + vPad;
-      const vY = cardY + 54;
-      const vW = cardW - vPad * 2;
-      const vH = cardH - 68;
+      if (showScreenShare && screenVideoEl) {
+        // Screen-share layout: screen primary (~73%), webcam PiP + orb on the side.
+        const { screen, webcam, orb } = SCREEN_SHARE_LAYOUT;
+        const screenCardX = screen.x;
+        const screenCardW = screen.w;
+        const sideX = webcam.x;
+        const sideW = webcam.w;
+        const camCardH = webcam.h;
+        const orbCardY = orb.y;
+        const orbCardH = orb.h;
 
-      ctx.save();
-      drawRoundedRect(ctx, vX, vY, vW, vH, 12);
-      ctx.clip();
-
-      if (videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-        // Draw candidate video mirrored horizontally
-        ctx.translate(vX + vW, vY);
-        ctx.scale(-1, 1);
-        ctx.drawImage(videoEl, 0, 0, vW, vH);
-      } else {
-        // Fallback placeholder
-        ctx.fillStyle = "#0e1a2e";
-        ctx.fillRect(vX, vY, vW, vH);
-
-        const candInitials = (sessionRef.current.candidateName || "C")
-          .split(" ")
-          .map((n) => n[0])
-          .slice(0, 2)
-          .join("")
-          .toUpperCase();
-
-        const cOrbCx = vX + vW / 2;
-        const cOrbCy = vY + vH / 2 - 20;
-
-        ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
-        ctx.beginPath();
-        ctx.arc(cOrbCx, cOrbCy, 50, 0, Math.PI * 2);
+        // ── SCREEN SHARE (primary) ──
+        drawRoundedRect(ctx, screenCardX, cardY, screenCardW, cardH, 18);
+        ctx.fillStyle = "#050b14";
         ctx.fill();
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
+        // Screen video (contain fit, no distortion)
+        const sPad = 10;
+        const sX = screenCardX + sPad;
+        const sY = cardY + 44;
+        const sW = screenCardW - sPad * 2;
+        const sH = cardH - 54;
+        ctx.save();
+        drawRoundedRect(ctx, sX, sY, sW, sH, 10);
+        ctx.clip();
+        ctx.fillStyle = "#050b14";
+        ctx.fillRect(sX, sY, sW, sH);
+        try {
+          drawVideoContain(ctx, screenVideoEl, sX, sY, sW, sH);
+        } catch {
+          // A broken frame must not crash the render loop; next frame retries.
+          ctx.fillStyle = "#0e1a2e";
+          ctx.fillRect(sX, sY, sW, sH);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "14px 'Inter', sans-serif";
+          ctx.fillText("Screen share unavailable", sX + sW / 2, sY + sH / 2);
+          ctx.textAlign = "left";
+        }
+        ctx.restore();
+
+        // Screen-share label pill
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        drawRoundedRect(ctx, screenCardX + 20, cardY + 14, 132, 26, 13);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.stroke();
+        ctx.fillStyle = "#7dd3fc";
+        ctx.font = "bold 11px 'Inter', sans-serif";
+        ctx.fillText("SHARED SCREEN", screenCardX + 34, cardY + 31);
+
+        // ── WEBCAM PiP (secondary) ──
+        drawRoundedRect(ctx, sideX, cardY, sideW, camCardH, 14);
+        ctx.fillStyle = "#0a1628";
+        ctx.fill();
+        ctx.strokeStyle = isCandSpeaking ? "rgba(56, 189, 248, 0.6)" : "rgba(255, 255, 255, 0.12)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const camPad = 8;
+        const camX = sideX + camPad;
+        const camY = cardY + 34;
+        const camW = sideW - camPad * 2;
+        const camH = camCardH - 42;
+        const videoEl = candidateVideoRef.current;
+        ctx.save();
+        drawRoundedRect(ctx, camX, camY, camW, camH, 8);
+        ctx.clip();
+        ctx.fillStyle = "#0e1a2e";
+        ctx.fillRect(camX, camY, camW, camH);
+        if (isDrawableVideo(videoEl)) {
+          try {
+            // Mirror the webcam for natural self-view, preserving aspect ratio.
+            ctx.translate(camX + camW, camY);
+            ctx.scale(-1, 1);
+            drawVideoContain(ctx, videoEl, 0, 0, camW, camH);
+          } catch {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+          }
+        } else {
+          const candInitials = (sessionRef.current.candidateName || "C")
+            .split(" ")
+            .map((n) => n[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 20px 'Inter', sans-serif";
+          ctx.fillText(candInitials, camX + camW / 2, camY + camH / 2 + 8);
+          ctx.textAlign = "left";
+        }
+        ctx.restore();
+
+        // Webcam label
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        drawRoundedRect(ctx, sideX + 12, cardY + 10, 84, 20, 10);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.stroke();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 9px 'Inter', sans-serif";
+        ctx.fillText("CANDIDATE", sideX + 22, cardY + 24);
+
+        const camBadge = trunc(`${sessionRef.current.candidateName} (You)`, 28);
+        ctx.font = "600 10px 'Inter', sans-serif";
+        const camBadgeW = ctx.measureText(camBadge).width + 16;
+        const camBadgeY = cardY + camCardH - 28;
+        ctx.fillStyle = "rgba(10, 16, 28, 0.85)";
+        drawRoundedRect(ctx, sideX + 12, camBadgeY, camBadgeW, 20, 10);
+        ctx.fill();
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(camBadge, sideX + 20, camBadgeY + 14);
+
+        // ── ORB (compact, still visible) ──
+        drawRoundedRect(ctx, sideX, orbCardY, sideW, orbCardH, 14);
+        ctx.fillStyle = "#0f1f38";
+        ctx.fill();
+        ctx.strokeStyle = isAgentSpeaking ? "rgba(0, 201, 167, 0.5)" : "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(0, 201, 167, 0.12)";
+        drawRoundedRect(ctx, sideX + 14, orbCardY + 14, 112, 22, 11);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0, 201, 167, 0.3)";
+        ctx.stroke();
+        ctx.fillStyle = "#00c9a7";
+        ctx.font = "bold 10px 'Inter', sans-serif";
+        ctx.fillText("AI INTERVIEWER", sideX + 24, orbCardY + 29);
+
+        const orbCx = sideX + sideW / 2;
+        const orbCy = orbCardY + 150;
+        const orbRadius = 52;
+
+        if (isAgentSpeaking) {
+          const pulseFactor = Math.min(1.4, 1 + agentVol / 50);
+          ctx.strokeStyle = "rgba(0, 201, 167, 0.25)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(orbCx, orbCy, 76 * pulseFactor, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(0, 201, 167, 0.45)";
+          ctx.beginPath();
+          ctx.arc(orbCx, orbCy, 64 * pulseFactor, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const orbCanvas = botOrbCanvasRef?.current ?? null;
+        const orbDrawn = drawOrbIntoCompositor(ctx, orbCanvas, orbCx, orbCy, orbRadius);
+        if (!orbDrawn) {
+          const orbGrad = ctx.createRadialGradient(orbCx - 12, orbCy - 12, 8, orbCx, orbCy, orbRadius);
+          if (isAgentSpeaking) {
+            orbGrad.addColorStop(0, "#00c9a7");
+            orbGrad.addColorStop(0.3, "#0e3a5e");
+            orbGrad.addColorStop(1, "#16305a");
+          } else {
+            orbGrad.addColorStop(0, "#1c4370");
+            orbGrad.addColorStop(1, "#0d203c");
+          }
+          ctx.fillStyle = orbGrad;
+          ctx.beginPath();
+          ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
+          ctx.fill();
+          drawBotIcon(ctx, orbCx, orbCy, isAgentSpeaking ? "#ffffff" : "#00c9a7");
+        }
+
+        ctx.strokeStyle = isAgentSpeaking ? "#00c9a7" : "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const statusText = isAgentSpeaking ? "Speaking..." : "Listening to candidate...";
+        ctx.font = "600 11px 'Inter', sans-serif";
+        const statusWidth = ctx.measureText(statusText).width;
+        const sPillW = statusWidth + 30;
+        const sPillX = orbCx - sPillW / 2;
+        const statusPillY = orbCy + 70;
+        ctx.fillStyle = isAgentSpeaking ? "rgba(16, 185, 129, 0.15)" : "rgba(56, 189, 248, 0.12)";
+        drawRoundedRect(ctx, sPillX, statusPillY, sPillW, 24, 12);
+        ctx.fill();
+        ctx.strokeStyle = isAgentSpeaking ? "rgba(16, 185, 129, 0.4)" : "rgba(56, 189, 248, 0.3)";
+        ctx.stroke();
+        ctx.fillStyle = isAgentSpeaking ? "#10b981" : "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(sPillX + 14, statusPillY + 12, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isAgentSpeaking ? "#10b981" : "#e0f2fe";
+        ctx.fillText(statusText, sPillX + 24, statusPillY + 16);
+
         ctx.textAlign = "center";
-        ctx.fillStyle = "#38bdf8";
-        ctx.font = "bold 28px 'Inter', sans-serif";
-        ctx.fillText(candInitials, cOrbCx, cOrbCy + 10);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 18px 'Inter', sans-serif";
+        ctx.fillText("Pratiksha", orbCx, orbCardY + 286);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "12px 'Inter', sans-serif";
+        ctx.fillText("Talent Acquisition Specialist", orbCx, orbCardY + 308);
+        if (overlayTenant) {
+          ctx.fillStyle = "#00c9a7";
+          ctx.font = "600 11px 'Inter', sans-serif";
+          ctx.fillText(trunc(overlayTenant, 30), orbCx, orbCardY + 330);
+        }
+        ctx.textAlign = "left";
+      } else {
+        // Webcam-only layout (existing behavior).
+        const cardW = 585;
+        const leftCardX = 35;
+        const rightCardX = 660;
+
+        // ── LEFT CARD: Pratiksha (AI Interviewer) ──
+        drawRoundedRect(ctx, leftCardX, cardY, cardW, cardH, 18);
+        ctx.fillStyle = "#0f1f38";
+        ctx.fill();
+        ctx.strokeStyle = isAgentSpeaking ? "rgba(0, 201, 167, 0.5)" : "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Top pill: AI INTERVIEWER
+        ctx.fillStyle = "rgba(0, 201, 167, 0.12)";
+        drawRoundedRect(ctx, leftCardX + 24, cardY + 20, 130, 26, 13);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0, 201, 167, 0.3)";
+        ctx.stroke();
+        ctx.fillStyle = "#00c9a7";
+        ctx.font = "bold 11px 'Inter', sans-serif";
+        ctx.fillText("AI INTERVIEWER", leftCardX + 36, cardY + 37);
+
+        // Central Orb for Pratiksha
+        const orbCx = leftCardX + cardW / 2;
+        const orbCy = cardY + 230;
+        const orbRadius = 60;
+
+        if (isAgentSpeaking) {
+          // Pulsing voice rings
+          const pulseFactor = Math.min(1.4, 1 + agentVol / 50);
+          ctx.strokeStyle = "rgba(0, 201, 167, 0.25)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(orbCx, orbCy, 88 * pulseFactor, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(0, 201, 167, 0.45)";
+          ctx.beginPath();
+          ctx.arc(orbCx, orbCy, 74 * pulseFactor, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Inner Orb Body: draw the live Siri orb canvas when available; fall back
+        // to the synthetic bot icon when the canvas is missing/unavailable.
+        const orbCanvas = botOrbCanvasRef?.current ?? null;
+        const orbDrawn = drawOrbIntoCompositor(ctx, orbCanvas, orbCx, orbCy, orbRadius);
+        if (!orbDrawn) {
+          const orbGrad = ctx.createRadialGradient(orbCx - 15, orbCy - 15, 10, orbCx, orbCy, orbRadius);
+          if (isAgentSpeaking) {
+            orbGrad.addColorStop(0, "#00c9a7");
+            orbGrad.addColorStop(0.3, "#0e3a5e");
+            orbGrad.addColorStop(1, "#16305a");
+          } else {
+            orbGrad.addColorStop(0, "#1c4370");
+            orbGrad.addColorStop(1, "#0d203c");
+          }
+          ctx.fillStyle = orbGrad;
+          ctx.beginPath();
+          ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
+          ctx.fill();
+          drawBotIcon(ctx, orbCx, orbCy, isAgentSpeaking ? "#ffffff" : "#00c9a7");
+        }
+
+        // Orb border (kept for both live-canvas and fallback states).
+        ctx.strokeStyle = isAgentSpeaking ? "#00c9a7" : "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(orbCx, orbCy, orbRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Status Pill below Orb
+        const statusPillY = orbCy + 82;
+        const statusText = isAgentSpeaking ? "Speaking..." : "Listening to candidate...";
+        ctx.font = "600 12px 'Inter', sans-serif";
+        const statusWidth = ctx.measureText(statusText).width;
+        const sPillW = statusWidth + 34;
+        const sPillX = orbCx - sPillW / 2;
+
+        ctx.fillStyle = isAgentSpeaking ? "rgba(16, 185, 129, 0.15)" : "rgba(56, 189, 248, 0.12)";
+        drawRoundedRect(ctx, sPillX, statusPillY, sPillW, 28, 14);
+        ctx.fill();
+        ctx.strokeStyle = isAgentSpeaking ? "rgba(16, 185, 129, 0.4)" : "rgba(56, 189, 248, 0.3)";
+        ctx.stroke();
+
+        // Dot
+        ctx.fillStyle = isAgentSpeaking ? "#10b981" : "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(sPillX + 16, statusPillY + 14, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isAgentSpeaking ? "#10b981" : "#e0f2fe";
+        ctx.fillText(statusText, sPillX + 26, statusPillY + 18);
+
+        // Pratiksha Details
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 22px 'Inter', sans-serif";
+        ctx.fillText("Pratiksha", orbCx, cardY + 410);
 
         ctx.fillStyle = "#94a3b8";
         ctx.font = "14px 'Inter', sans-serif";
-        ctx.fillText("Connecting camera feed...", cOrbCx, cOrbCy + 75);
+        ctx.fillText("Talent Acquisition Specialist", orbCx, cardY + 438);
+
+        if (overlayTenant) {
+          ctx.fillStyle = "#00c9a7";
+          ctx.font = "600 13px 'Inter', sans-serif";
+          ctx.fillText(trunc(overlayTenant, 42), orbCx, cardY + 462);
+        }
+        if (overlayTenant && overlayClient) {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "12px 'Inter', sans-serif";
+          ctx.fillText(trunc(`On behalf of ${overlayClient}`, 46), orbCx, cardY + 482);
+        }
         ctx.textAlign = "left";
+
+        // ── RIGHT CARD: Candidate ──
+        drawRoundedRect(ctx, rightCardX, cardY, cardW, cardH, 18);
+        ctx.fillStyle = "#0a1628";
+        ctx.fill();
+        ctx.strokeStyle = isCandSpeaking ? "rgba(56, 189, 248, 0.6)" : "rgba(255, 255, 255, 0.12)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Candidate live video feed
+        const videoEl = candidateVideoRef.current;
+        const vPad = 12;
+        const vX = rightCardX + vPad;
+        const vY = cardY + 54;
+        const vW = cardW - vPad * 2;
+        const vH = cardH - 68;
+
+        ctx.save();
+        drawRoundedRect(ctx, vX, vY, vW, vH, 12);
+        ctx.clip();
+
+        if (isDrawableVideo(videoEl)) {
+          // Draw candidate video mirrored horizontally
+          ctx.translate(vX + vW, vY);
+          ctx.scale(-1, 1);
+          ctx.drawImage(videoEl, 0, 0, vW, vH);
+        } else {
+          // Fallback placeholder
+          ctx.fillStyle = "#0e1a2e";
+          ctx.fillRect(vX, vY, vW, vH);
+
+          const candInitials = (sessionRef.current.candidateName || "C")
+            .split(" ")
+            .map((n) => n[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase();
+
+          const cOrbCx = vX + vW / 2;
+          const cOrbCy = vY + vH / 2 - 20;
+
+          ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
+          ctx.beginPath();
+          ctx.arc(cOrbCx, cOrbCy, 50, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 28px 'Inter', sans-serif";
+          ctx.fillText(candInitials, cOrbCx, cOrbCy + 10);
+
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "14px 'Inter', sans-serif";
+          ctx.fillText("Connecting camera feed...", cOrbCx, cOrbCy + 75);
+          ctx.textAlign = "left";
+        }
+        ctx.restore();
+
+        // Candidate Top Pill
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        drawRoundedRect(ctx, rightCardX + 24, cardY + 20, 100, 26, 13);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.stroke();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 11px 'Inter', sans-serif";
+        ctx.fillText("CANDIDATE", rightCardX + 36, cardY + 37);
+
+        // Candidate Name Badge at bottom of video
+        const badgeY = cardY + cardH - 52;
+        const candBadgeText = `${sessionRef.current.candidateName} (Candidate)`;
+        ctx.font = "600 13px 'Inter', sans-serif";
+        const candBadgeW = ctx.measureText(candBadgeText).width + 30;
+
+        ctx.fillStyle = "rgba(10, 16, 28, 0.85)";
+        drawRoundedRect(ctx, rightCardX + 24, badgeY, candBadgeW, 32, 16);
+        ctx.fill();
+        ctx.strokeStyle = isCandSpeaking ? "rgba(56, 189, 248, 0.5)" : "rgba(255, 255, 255, 0.18)";
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(candBadgeText, rightCardX + 38, badgeY + 20);
       }
-      ctx.restore();
-
-      // Candidate Top Pill
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      drawRoundedRect(ctx, rightCardX + 24, cardY + 20, 100, 26, 13);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
-      ctx.stroke();
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = "bold 11px 'Inter', sans-serif";
-      ctx.fillText("CANDIDATE", rightCardX + 36, cardY + 37);
-
-      // Candidate Name Badge at bottom of video
-      const badgeY = cardY + cardH - 52;
-      const candBadgeText = `${sessionRef.current.candidateName} (Candidate)`;
-      ctx.font = "600 13px 'Inter', sans-serif";
-      const candBadgeW = ctx.measureText(candBadgeText).width + 30;
-
-      ctx.fillStyle = "rgba(10, 16, 28, 0.85)";
-      drawRoundedRect(ctx, rightCardX + 24, badgeY, candBadgeW, 32, 16);
-      ctx.fill();
-      ctx.strokeStyle = isCandSpeaking ? "rgba(56, 189, 248, 0.5)" : "rgba(255, 255, 255, 0.18)";
-      ctx.stroke();
-
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillText(candBadgeText, rightCardX + 38, badgeY + 20);
 
       // ── D. Footer (Y: 660 to 720) ──
       ctx.fillStyle = "#64748b";

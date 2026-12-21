@@ -56,6 +56,9 @@ export default function HomePage() {
         )}
       </div>
       <p style={{ marginTop: 16, color: '#64748b', fontSize: 13 }}>Backend: <code>{API_BASE_URL}</code>. Make sure the backend is running and .env has real VoiceKit/LiveKit values.</p>
+      <p style={{ marginTop: 8, fontSize: 13 }}>
+        <a href="/livekit-lab">Open Independent LiveKit Lab (screen-share test, no VoiceKit)</a>
+      </p>
     </div>
   );
 }
