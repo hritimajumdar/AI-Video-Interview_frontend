@@ -4,6 +4,7 @@ import { VoiceAssistantControlBar } from "@livekit/components-react/prefabs";
 import "@livekit/components-styles";
 import { Bot, Camera, MonitorOff, MonitorUp, Radio } from "lucide-react";
 import type { AiVideoSessionInfo } from "@/lib/aiVideoInterviewApi";
+import { postAiVideoTranscript } from "@/lib/aiVideoInterviewApi";
 import { useInterviewCompositorRecorder, type RecordingResult } from "./useInterviewCompositorRecorder";
 import { useAiVideoCaptions } from "./useAiVideoCaptions";
 import { AiVideoCaptionsOverlay } from "./AiVideoCaptionsOverlay";
@@ -19,6 +20,7 @@ type AiVideoLiveRoomProps = {
   connecting?: boolean;
   /** Admission token used as the OPFS staging key for the recording. */
   opfsKey?: string | null;
+  interviewToken?: string | null;
   onRegisterRecorder?: (controller: { stop: () => Promise<RecordingResult> }) => void;
 };
 
@@ -54,6 +56,7 @@ export function AiVideoLiveRoom({
   localStream,
   connecting = false,
   opfsKey = null,
+  interviewToken = null,
   onRegisterRecorder,
 }: AiVideoLiveRoomProps) {
   const connectionState = useConnectionState();
@@ -107,7 +110,20 @@ export function AiVideoLiveRoom({
   });
 
   // Live bot captions from the agent's transcription stream
-  const { liveAiText, lastAiText } = useAiVideoCaptions(room);
+  const { liveAiText, lastAiText } = useAiVideoCaptions(room, {
+    onFinalCandidateUtterance: (payload) => {
+      if (!interviewToken) return;
+      // Fire-and-forget: transcript reporting must never break captions/interview.
+      void postAiVideoTranscript(interviewToken, {
+        text: payload.text,
+        segmentId: payload.segmentId,
+        timestamp: payload.timestamp,
+        source: 'livekit_transcription',
+      }).catch(() => {
+        // best-effort only
+      });
+    },
+  });
 
   useEffect(() => {
     if (onRegisterRecorder) {

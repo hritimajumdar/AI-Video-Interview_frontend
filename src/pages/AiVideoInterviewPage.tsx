@@ -471,6 +471,7 @@ export default function AiVideoInterviewPage() {
             localStream={localStreamRef.current}
             connecting={state.kind === "connecting"}
             opfsKey={cleanToken}
+            interviewToken={cleanToken}
             onRegisterRecorder={(ctrl) => {
               recordingControllerRef.current = ctrl;
             }}

@@ -108,6 +108,18 @@ export async function joinAiVideoSession(token: string): Promise<AiVideoJoinResp
   return handleAiVideoResponse(res);
 }
 
+export async function postAiVideoTranscript(
+  token: string,
+  payload: { text: string; segmentId?: string; timestamp?: string; source?: string },
+): Promise<{ success: boolean; ignored?: boolean; reason?: string }> {
+  const res = await publicFetch(`${BASE_URL}/ai-video-interview/transcript/${encodeURIComponent(token)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getPublicHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleAiVideoResponse(res);
+}
+
 export async function joinAiMeetSession(token: string): Promise<AiMeetJoinResponse> {
   const res = await publicFetch(`${BASE_URL}/ai-video-interview/join-meet/${encodeURIComponent(token)}`, { method: "POST", headers: getPublicHeaders() });
   return handlePublicResponse(res);

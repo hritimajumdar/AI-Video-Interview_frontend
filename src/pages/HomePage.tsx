@@ -31,7 +31,13 @@ export default function HomePage() {
       if (!res.ok) throw new Error(data?.message || 'Failed to create session');
       setResult({ interviewUrl: data.interviewUrl, token: data.token });
     } catch (e: any) {
-      setError(e.message || 'Failed');
+      const msg = e?.message || 'Failed';
+      const isNetworkError = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(msg);
+      setError(
+        isNetworkError
+          ? `Cannot reach backend at ${API_BASE_URL}. Make sure the lab backend is running on port 4010. (${msg})`
+          : msg,
+      );
     } finally {
       setLoading(false);
     }
