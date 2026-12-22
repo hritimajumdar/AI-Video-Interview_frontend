@@ -91,7 +91,7 @@ export function useAiVideoCaptions(room?: Room | null, options?: UseAiVideoCapti
     };
   }, [room]);
 
-  const lastAiText = entries.filter((e) => e.sender === "ai").at(-1)?.text ?? "";
+  const lastAiText = entries.filter((e) => e.sender === "ai").slice(-1)[0]?.text ?? "";
 
   return { entries, liveAiText, liveCandidateText, lastAiText };
 }

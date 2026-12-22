@@ -1,6 +1,5 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck, FileText, Video, Sparkles, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { AiVideoCompleteResponse } from "@/lib/aiVideoInterviewApi";
 
 interface AiVideoInterviewCompleteProps {

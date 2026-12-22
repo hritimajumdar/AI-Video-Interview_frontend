@@ -1,0 +1,139 @@
+.screen-lab {
+  max-width: 1120px;
+  margin: auto;
+  padding: 32px 4vw;
+  color: #17263b;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.screen-lab header,
+.screen-lab h2,
+.sl-actions,
+.screen-lab button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.screen-lab header {
+  justify-content: space-between;
+  color: #48617c;
+  font-size: 14px;
+}
+.screen-lab a {
+  color: #066857;
+  text-decoration: underline;
+}
+.screen-lab h1 {
+  font-size: 34px;
+  letter-spacing: -1px;
+  margin-top: 24px;
+  font-weight: 700;
+}
+.screen-lab h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.screen-lab small {
+  display: block;
+  color: #08715f;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+.screen-lab p {
+  color: #4c6177;
+  margin: 10px 0;
+  line-height: 1.55;
+}
+.screen-lab section {
+  background: white;
+  border: 1px solid #dce4eb;
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 16px;
+}
+.sl-config,
+.sl-columns {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  column-gap: 16px;
+}
+.sl-columns {
+  grid-template-columns: 1.15fr 1fr;
+}
+.screen-lab label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.screen-lab input,
+.screen-lab select {
+  margin-top: 5px;
+  padding: 9px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #becbd7;
+  background: white;
+  font-size: 14px;
+  font-weight: 400;
+}
+.sl-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  background: #101c30;
+  border-radius: 10px;
+  color: #c0d5e9;
+  text-align: center;
+  overflow: hidden;
+}
+.sl-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.screen-lab button {
+  background: #076655;
+  color: white;
+  padding: 10px 15px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.screen-lab button:disabled {
+  opacity: 0.5;
+}
+.screen-lab article {
+  border-top: 1px solid #e0e8ee;
+  padding: 12px 0;
+}
+.screen-lab [role='alert'] {
+  color: #b52929;
+}
+@media (max-width: 800px) {
+  .sl-config,
+  .sl-columns {
+    grid-template-columns: 1fr;
+    row-gap: 10px;
+  }
+}
+.screen-lab input[type='checkbox'] {
+  width: auto;
+  accent-color: #076655;
+}
+.sl-actions button:last-child:nth-child(3) {
+  background: #994337;
+}
+.sl-actions button:hover:enabled {
+  filter: brightness(1.12);
+}
+@media (max-width: 800px) {
+  .sl-columns > div {
+    display: contents;
+  }
+  .sl-columns .sl-activity {
+    order: 1;
+  }
+}

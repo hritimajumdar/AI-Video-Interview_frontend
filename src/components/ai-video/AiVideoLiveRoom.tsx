@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { useConnectionState, useRoomContext } from "@livekit/components-react";
 import { VoiceAssistantControlBar } from "@livekit/components-react/prefabs";
 import "@livekit/components-styles";
@@ -11,6 +11,8 @@ import { AiVideoCaptionsOverlay } from "./AiVideoCaptionsOverlay";
 import { useBotAudioVisualizer } from "./useBotAudioVisualizer";
 import { useAgentVisualState } from "./useAgentVisualState";
 import { SiriVoiceOrb } from "./SiriVoiceOrb";
+import { useAnalysisControl } from "./useAnalysisControl";
+import { useScreenCapture } from "./useScreenCapture";
 import { useScreenShare } from "./useScreenShare";
 import type { AgentVisualState } from "./aiVideoVisualState.types";
 
@@ -82,6 +84,13 @@ export function AiVideoLiveRoom({
     screenVideoElementRef,
     screenShareError,
   } = useScreenShare();
+  const [analyze, setAnalyze] = useState(false);
+  useEffect(() => {
+    if (!isScreenSharing) setAnalyze(false);
+  }, [isScreenSharing]);
+  const access = analyze && isConnected && isScreenSharing ? interviewToken : null;
+  const { control, connectionError } = useAnalysisControl(access);
+  const message = useScreenCapture(screenVideoElementRef, access, control);
 
   // Attach local camera stream to the self-view element.
   // Re-run when layout changes so the remounted video element gets the stream.
@@ -458,6 +467,13 @@ export function AiVideoLiveRoom({
 
       {/* Controls */}
       <div style={{ padding: "18px 28px 24px", borderTop: "1px solid #ffffff10", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        {interviewToken && isScreenSharing && (
+          <label style={{ color: "#e2e8f0", fontSize: 13 }}>
+            <input type="checkbox" checked={analyze} onChange={event => setAnalyze(event.target.checked)} />
+            {" "}Allow AI analysis of shared window images during practical tasks. Observations and questions are saved.
+            {analyze && <span role="status"> {connectionError || message}</span>}
+          </label>
+        )}
         {screenShareError && (
           <div role="alert" style={{ color: "#fca5a5", fontSize: "0.8rem", textAlign: "center", maxWidth: 520 }}>
             {screenShareError}
