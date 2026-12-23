@@ -86,19 +86,22 @@ export function AiVideoLiveRoom({
   } = useScreenShare();
   const access = isConnected && isScreenSharing ? interviewToken : null;
   const { control, connectionError } = useAnalysisControl(access);
-  const announced = useRef({ id: '', ready: false, view: '' });
+  const announced = useRef({ id: '', ready: false, view: '', request: 0 });
   useEffect(() => {
     const previous = announced.current;
     const id = control?.id || '';
     const ready = !!control?.questionReady;
     const view = control?.view || '';
-    announced.current = { id, ready, view };
+    const request = control?.describeRequest || 0;
+    announced.current = { id, ready, view, request };
     if (!isConnected) return;
     let text = '';
     if (id && previous.id !== id) {
       text = 'Screen sharing started. Call start_screen_analysis now.';
     } else if (!id && previous.id) {
       text = 'My screen analysis session has ended. Please stop analysis now.';
+    } else if (id && request && request !== previous.request) {
+      text = 'Screen update: the candidate asked about screen visibility. Call get_screen_question now. Answer from the latest observation even on wait. Do not ask a coding question.';
     } else if (id && ((view && view !== previous.view) || (ready && !previous.ready))) {
       // Window changes matter even when a previous question is still waiting.
       text = `Screen update: ${view || 'follow-up ready'}. Call get_screen_question now. Use the latest snapshot. Do not read this status aloud.`;
@@ -108,7 +111,7 @@ export function AiVideoLiveRoom({
         console.warn('Could not send practical task status to the interview assistant.');
       });
     }
-  }, [control?.id, control?.questionReady, control?.view, isConnected, room]);
+  }, [control?.id, control?.questionReady, control?.view, control?.describeRequest, isConnected, room]);
   const message = useScreenCapture(screenVideoElementRef, access, control);
 
   // Attach local camera stream to the self-view element.

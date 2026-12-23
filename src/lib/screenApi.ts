@@ -11,6 +11,7 @@ export type Control = {
   error?: string;
   paused?: boolean;
   questionReady?: boolean;
+  describeRequest?: number;
   view?: 'editor' | 'empty_editor' | 'terminal' | 'interview' | 'other' | 'unclear';
   snapshot?: {
     busy: boolean;

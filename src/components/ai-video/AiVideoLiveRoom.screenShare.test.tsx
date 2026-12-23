@@ -8,10 +8,11 @@ const startScreenShare = vi.fn();
 const stopScreenShare = vi.fn();
 const sendText = vi.fn(async () => {});
 let ready = false;
+let describeRequest = 0;
 let screenView = "";
 vi.mock("./useAnalysisControl", () => ({
   useAnalysisControl: (access: string | null) => ({
-    control: access ? { id: "test", questionReady: ready, view: screenView } : null,
+    control: access ? { id: "test", questionReady: ready, describeRequest, view: screenView } : null,
   }),
 }));
 let screenShareState = {
@@ -119,11 +120,16 @@ describe("AiVideoLiveRoom screen sharing UI", () => {
     screenView = "interview";
     rerender(view());
     expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("interview. Call get_screen_question"), { topic: "lk.chat" });
+    describeRequest++;
+    rerender(view());
+    rerender(view());
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("Answer from the latest observation"), { topic: "lk.chat" });
+    describeRequest = 0;
     screenView = "";
     screenShareState.isScreenSharing = false;
     rerender(view());
     expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("stop analysis"), { topic: "lk.chat" });
-    expect(sendText).toHaveBeenCalledTimes(6);
+    expect(sendText).toHaveBeenCalledTimes(7);
     ready = false;
   });
 
