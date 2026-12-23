@@ -5,11 +5,13 @@
 1. Use Node 24.15+ and run `npm ci` then `npm run dev` in the backend and frontend.
 2. Open http://localhost:5173/screen-lab in a desktop browser. Choose **Live vision model** for real analysis using the backend key, or **Simulation** for fixed SQL answers.
 3. Select **Run sample** or **Share window**. Only share content you are allowed to send to the provider. The preview stays local until Start.
-4. Click **Start analysis**. The first image is sent immediately, then the browser checks every three seconds by default. Set `SCREEN_CAPTURE_INTERVAL_MS` in the backend environment to change this.
+4. Click **Start analysis**. The first image is sent immediately, then the browser checks every second by default. Set `SCREEN_CAPTURE_INTERVAL_MS` in the backend environment to change this.
 5. Click **Get question**. WAIT means nothing is ready. When a question appears, check the confirmation box if you asked it. The next Get question sends that confirmation.
 6. Click **Stop analysis**. Check the activity log and the live preview. No more images should be sent. Start again or click **Stop sharing** to close the preview.
 
-The panel runs only in Vite development mode. The real interview room requires the candidate's consent checkbox and a VoiceKit Start call. Use localhost or HTTPS in the browser. The lab backend accepts the local panel on port 5173. Set `VITE_API_BASE_URL` to override `http://localhost:4010/api`.
+VoiceKit alone speaks interview questions. The browser sends a readiness notification via LiveKit chat and displays assistant captions.
+
+The panel runs only in Vite development mode. The real interview room starts AI analysis automatically when the candidate shares a window. Use localhost or HTTPS in the browser. The lab backend accepts the local panel on port 5173. Set `VITE_API_BASE_URL` to override `http://localhost:4010/api`.
 
 ## Where to read the code
 
@@ -17,7 +19,7 @@ The panel runs only in Vite development mode. The real interview room requires t
 - `src/components/ai-video/useAnalysisControl.ts` listens to server events while sharing is allowed.
 - `useScreenCapture.ts` starts the timer only when the server supplies a run ID. It skips identical images for up to 15 seconds and allows one upload at a time. Short events between checks may be missed.
 - `src/lib/screenshot.ts` converts the video to a JPEG. `src/lib/screenApi.ts` handles requests and incoming events.
-- `AiVideoLiveRoom.tsx` uses those same hooks with the existing shared video. Withdrawing consent stops analysis without ending the call or changing the interview recording.
+- `AiVideoLiveRoom.tsx` uses those same hooks with the existing shared video. Stopping the share stops analysis without ending the call or changing the interview recording.
 
 ## Full interview with VoiceKit
 
