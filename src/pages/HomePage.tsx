@@ -7,7 +7,14 @@ export default function HomePage() {
   const [name, setName] = useState('Demo Candidate');
   const [role, setRole] = useState('Backend Engineer');
   const [company, setCompany] = useState('HireBot Lab');
-  const [questions, setQuestions] = useState('Tell me about yourself and your backend experience.\nHow do you design a reliable API for a new feature?\nDescribe a production bug you debugged and how you fixed it.');
+  const [questions, setQuestions] = useState([
+    'Tell me about yourself and your backend experience.',
+    'For the practical task, please share a sample editor window. Sharing starts AI analysis of screenshots automatically. You can decline or stop sharing anytime.',
+    'Write a function to find duplicate numbers in an array and explain your approach.',
+    'How would you optimize your solution?',
+    'The practical task is complete. Please stop sharing your screen.',
+    'Describe a production bug you debugged and how you fixed it.',
+  ].join('\n'));
   const [result, setResult] = useState<Created | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,7 +36,7 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || 'Failed to create session');
-      setResult({ interviewUrl: data.interviewUrl, token: data.token });
+      setResult({ interviewUrl: new URL(new URL(data.interviewUrl, location.origin).pathname, location.origin).href, token: data.token });
     } catch (e: any) {
       const msg = e?.message || 'Failed';
       const isNetworkError = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(msg);
