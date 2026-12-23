@@ -6,6 +6,14 @@ import { AiVideoLiveRoom } from "./AiVideoLiveRoom";
 
 const startScreenShare = vi.fn();
 const stopScreenShare = vi.fn();
+const sendText = vi.fn(async () => {});
+let ready = false;
+let screenView = "";
+vi.mock("./useAnalysisControl", () => ({
+  useAnalysisControl: (access: string | null) => ({
+    control: access ? { id: "test", questionReady: ready, view: screenView } : null,
+  }),
+}));
 let screenShareState = {
   startScreenShare,
   stopScreenShare,
@@ -18,7 +26,7 @@ let screenShareState = {
 
 vi.mock("@livekit/components-react", () => ({
   useConnectionState: () => "connected",
-  useRoomContext: () => ({ localParticipant: {} }),
+  useRoomContext: () => ({ localParticipant: { sendText } }),
 }));
 
 vi.mock("@livekit/components-react/prefabs", () => ({
@@ -85,6 +93,38 @@ describe("AiVideoLiveRoom screen sharing UI", () => {
       screenVideoElementRef: { current: null },
       screenShareError: null,
     };
+  });
+
+  it("starts analysis on sharing without a checkbox and stops on share end", () => {
+    const view = () => <AiVideoLiveRoom session={session as any} localStream={null} connecting={false} interviewToken="test" />;
+    const { rerender } = render(view());
+    expect(sendText).not.toHaveBeenCalled();
+    expect(screen.getByText(/Sharing starts AI analysis/)).toBeTruthy();
+    screenShareState.isScreenSharing = true;
+    rerender(view());
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(sendText).toHaveBeenCalledWith(expect.stringContaining("start_screen_analysis"), { topic: "lk.chat" });
+    ready = true;
+    rerender(view());
+    rerender(view());
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("Call get_screen_question now"), { topic: "lk.chat" });
+    screenView = "empty_editor";
+    rerender(view());
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("empty_editor. Call get_screen_question"), { topic: "lk.chat" });
+    screenView = "editor";
+    rerender(view());
+    rerender(view());
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("editor. Call get_screen_question"), { topic: "lk.chat" });
+    ready = false;
+    screenView = "interview";
+    rerender(view());
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("interview. Call get_screen_question"), { topic: "lk.chat" });
+    screenView = "";
+    screenShareState.isScreenSharing = false;
+    rerender(view());
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("stop analysis"), { topic: "lk.chat" });
+    expect(sendText).toHaveBeenCalledTimes(6);
+    ready = false;
   });
 
   it("shows Share Screen control when connected and preserves existing controls/orb/captions", () => {
