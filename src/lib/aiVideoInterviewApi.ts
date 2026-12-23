@@ -202,19 +202,19 @@ async function uploadRequest<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 export async function initAiVideoChunkUpload(token: string, payload: { totalBytes: number; chunkSize?: number; mimeType: string; recordingId: string }, signal?: AbortSignal): Promise<AiVideoUploadInit> {
-  return uploadRequest(`${encodeURIComponent(token)}/init`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
+  return uploadRequest(`init/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
 }
 
 export async function putAiVideoChunk(token: string, uploadId: string, index: number, chunk: Blob, signal?: AbortSignal): Promise<void> {
-  await uploadRequest(`${encodeURIComponent(token)}/${encodeURIComponent(uploadId)}/chunk/${index}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk, signal });
+  await uploadRequest(`chunk/${encodeURIComponent(token)}/${encodeURIComponent(uploadId)}/${index}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk, signal });
 }
 
 export async function getAiVideoUploadStatus(token: string, uploadId: string, signal?: AbortSignal): Promise<AiVideoUploadInit> {
-  return uploadRequest(`${encodeURIComponent(token)}/${encodeURIComponent(uploadId)}/status`, { method: 'GET', signal });
+  return uploadRequest(`status/${encodeURIComponent(token)}/${encodeURIComponent(uploadId)}`, { method: 'GET', signal });
 }
 
 export async function finalizeAiVideoChunkUpload(token: string, uploadId: string, payload: { transcriptText: string; videoMimeType?: string | null }, signal?: AbortSignal): Promise<AiVideoCompleteResponse> {
-  return uploadRequest(`${encodeURIComponent(token)}/${encodeURIComponent(uploadId)}/finalize`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
+  return uploadRequest(`finalize/${encodeURIComponent(token)}/${encodeURIComponent(uploadId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
 }
 
 export async function abortAiVideoUpload(token: string, uploadId: string, signal?: AbortSignal): Promise<void> {

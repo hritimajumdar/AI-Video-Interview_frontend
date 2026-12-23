@@ -7,12 +7,11 @@ import { AiVideoLiveRoom } from "./AiVideoLiveRoom";
 const startScreenShare = vi.fn();
 const stopScreenShare = vi.fn();
 const sendText = vi.fn(async () => {});
-let ready = false;
+let ready: number | undefined;
 let describeRequest = 0;
-let screenView = "";
 vi.mock("./useAnalysisControl", () => ({
   useAnalysisControl: (access: string | null) => ({
-    control: access ? { id: "test", questionReady: ready, describeRequest, view: screenView } : null,
+    control: access ? { id: "test", questionReady: ready, describeRequest } : null,
   }),
 }));
 let screenShareState = {
@@ -104,33 +103,28 @@ describe("AiVideoLiveRoom screen sharing UI", () => {
     screenShareState.isScreenSharing = true;
     rerender(view());
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(sendText).toHaveBeenCalledWith(expect.stringContaining("start_screen_analysis"), { topic: "lk.chat" });
-    ready = true;
+    expect(sendText).toHaveBeenCalledWith(expect.stringContaining("Screen sharing started"), { topic: "lk.chat" });
+    ready = 1;
     rerender(view());
     rerender(view());
-    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("Call get_screen_question now"), { topic: "lk.chat" });
-    screenView = "empty_editor";
+    expect(sendText).toHaveBeenCalledTimes(2);
+    ready = 2; // The unread question expired and a new one is waiting.
     rerender(view());
-    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("empty_editor. Call get_screen_question"), { topic: "lk.chat" });
-    screenView = "editor";
+    expect(sendText).toHaveBeenCalledTimes(3);
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("Call get_screen_question once"), { topic: "lk.chat" });
+    ready = undefined; // Delivered. Nothing to announce.
     rerender(view());
-    rerender(view());
-    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("editor. Call get_screen_question"), { topic: "lk.chat" });
-    ready = false;
-    screenView = "interview";
-    rerender(view());
-    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("interview. Call get_screen_question"), { topic: "lk.chat" });
+    expect(sendText).toHaveBeenCalledTimes(3);
     describeRequest++;
     rerender(view());
     rerender(view());
-    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("Answer from the latest observation"), { topic: "lk.chat" });
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("asked about their screen"), { topic: "lk.chat" });
     describeRequest = 0;
-    screenView = "";
     screenShareState.isScreenSharing = false;
     rerender(view());
-    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("stop analysis"), { topic: "lk.chat" });
-    expect(sendText).toHaveBeenCalledTimes(7);
-    ready = false;
+    expect(sendText).toHaveBeenLastCalledWith(expect.stringContaining("Screen sharing ended"), { topic: "lk.chat" });
+    expect(sendText).toHaveBeenCalledTimes(5);
+    ready = undefined;
   });
 
   it("shows Share Screen control when connected and preserves existing controls/orb/captions", () => {

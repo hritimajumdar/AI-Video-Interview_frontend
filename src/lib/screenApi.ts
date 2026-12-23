@@ -3,16 +3,15 @@ import { API_BASE_URL } from '@/config/env';
 export const localLab = Symbol('local screen lab');
 export type Access = string | typeof localLab;
 export type Tool = 'start_screen_analysis' | 'get_screen_question' | 'stop_screen_analysis';
-export type Decision = { action: string; question: string | null; question_id: string | null };
+export type Reply = { status?: string; question?: string | null; reason?: string };
 export type Control = {
   id: string;
   share?: string; // A new run ID for each Start. Absent while stopped.
   intervalMs: number;
   error?: string;
   paused?: boolean;
-  questionReady?: boolean;
-  describeRequest?: number;
-  view?: 'editor' | 'empty_editor' | 'terminal' | 'interview' | 'other' | 'unclear';
+  questionReady?: number; // Changes for each announcement. Absent when no question waits.
+  describeRequest?: number; // Goes up each time the candidate asks about their screen.
   snapshot?: {
     busy: boolean;
     analyzed: number;
@@ -40,14 +39,14 @@ async function post(path: string, access: Access, body: object, headers = {}, si
   return response;
 }
 
-export async function callTool(id: string, tool: Tool, spoken?: string) {
+export async function callTool(id: string, tool: Tool) {
   const response = await post(
     'tools/' + tool,
     localLab,
-    { spoken_question_id: spoken },
+    {},
     { 'X-Screen-Session': id },
   );
-  return (await response.json()) as { guidance?: Decision; reason?: string };
+  return (await response.json()) as Reply;
 }
 
 export function uploadFrame(

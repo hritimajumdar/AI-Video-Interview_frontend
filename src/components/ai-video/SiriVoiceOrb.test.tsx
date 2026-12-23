@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SiriVoiceOrb } from "./SiriVoiceOrb";
-import { clamp01, hexToRgb01, lerp } from "./orbAnimationConfig";
+import { clamp01, orbTargets } from "./orbAnimationConfig";
 
 describe("orbAnimationConfig helpers", () => {
   it("clamps values to 0..1", () => {
@@ -12,16 +12,15 @@ describe("orbAnimationConfig helpers", () => {
     expect(clamp01(Number.NaN)).toBe(0);
   });
 
-  it("lerps between values", () => {
-    expect(lerp(0, 10, 0.5)).toBe(5);
-    expect(lerp(2, 6, 0)).toBe(2);
-  });
-
-  it("parses hex colors to rgb 0..1", () => {
-    const [r, g, b] = hexToRgb01("#ff00aa");
-    expect(r).toBeCloseTo(1, 3);
-    expect(g).toBeCloseTo(0, 3);
-    expect(b).toBeCloseTo(0.666, 2);
+  it("follows the voice only while speaking", () => {
+    const quiet = { amplitude: 0, bass: 0 };
+    const loud = { amplitude: 0.2, bass: 0.6 };
+    expect(orbTargets("speaking", quiet, 0).level).toBe(0);
+    expect(orbTargets("speaking", loud, 0).level).toBeGreaterThan(0.6);
+    expect(orbTargets("speaking", { amplitude: 1, bass: 1 }, 0).level).toBe(1);
+    for (const mode of ["listening", "thinking", "connecting", "disconnected"] as const) {
+      expect(orbTargets(mode, loud, 1)).toEqual(orbTargets(mode, quiet, 1));
+    }
   });
 });
 

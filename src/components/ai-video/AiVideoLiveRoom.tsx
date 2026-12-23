@@ -47,7 +47,7 @@ function formatAgentStateLabel(state: AgentVisualState, reason: string): string 
 /**
  * In-room UI for the AI Video Interview.
  * Layout: candidate full view + AI interviewer PiP (bottom-right).
- * The PiP renders a Siri-style audio-reactive orb driven by the agent's real
+ * The PiP renders an audio-reactive orb driven by the agent's real
  * LiveKit audio (Phase 1) and lifecycle state (Phase 3).
  * Audio is handled by <RoomAudioRenderer> in the parent (Pratiksha speaks via LiveKit).
  * Video is captured via a studio-grade 1280x720 canvas compositor combining the
@@ -86,32 +86,30 @@ export function AiVideoLiveRoom({
   } = useScreenShare();
   const access = isConnected && isScreenSharing ? interviewToken : null;
   const { control, connectionError } = useAnalysisControl(access);
-  const announced = useRef({ id: '', ready: false, view: '', request: 0 });
+  const announced = useRef({ id: '', ready: 0, request: 0 });
   useEffect(() => {
     const previous = announced.current;
     const id = control?.id || '';
-    const ready = !!control?.questionReady;
-    const view = control?.view || '';
+    const ready = control?.questionReady || 0;
     const request = control?.describeRequest || 0;
-    announced.current = { id, ready, view, request };
+    announced.current = { id, ready, request };
     if (!isConnected) return;
     let text = '';
     if (id && previous.id !== id) {
-      text = 'Screen sharing started. Call start_screen_analysis now.';
+      text = 'Screen sharing started. Continue with the practical task.';
     } else if (!id && previous.id) {
-      text = 'My screen analysis session has ended. Please stop analysis now.';
+      text = 'Screen sharing ended. Continue the interview.';
     } else if (id && request && request !== previous.request) {
-      text = 'Screen update: the candidate asked about screen visibility. Call get_screen_question now. Answer from the latest observation even on wait. Do not ask a coding question.';
-    } else if (id && ((view && view !== previous.view) || (ready && !previous.ready))) {
-      // Window changes matter even when a previous question is still waiting.
-      text = `Screen update: ${view || 'follow-up ready'}. Call get_screen_question now. Use the latest snapshot. Do not read this status aloud.`;
+      text = 'Screen update: the candidate asked about their screen. Call get_screen_question once and answer from screen. Do not ask a coding question. Do not read this status aloud.';
+    } else if (id && ready && ready !== previous.ready) {
+      text = 'Screen update: follow-up ready. Call get_screen_question once. Do not read this status aloud.';
     }
     if (text) {
       void room.localParticipant.sendText(text, { topic: 'lk.chat' }).catch(() => {
         console.warn('Could not send practical task status to the interview assistant.');
       });
     }
-  }, [control?.id, control?.questionReady, control?.view, control?.describeRequest, isConnected, room]);
+  }, [control?.id, control?.questionReady, control?.describeRequest, isConnected, room]);
   const message = useScreenCapture(screenVideoElementRef, access, control);
 
   // Attach local camera stream to the self-view element.
@@ -391,7 +389,7 @@ export function AiVideoLiveRoom({
           </>
         )}
 
-        {/* AI interviewer PiP (bottom-right) - Siri orb */}
+        {/* AI interviewer PiP (bottom-right): orb with the name below it */}
         <aside
           aria-label="AI interviewer"
           style={{
@@ -399,18 +397,8 @@ export function AiVideoLiveRoom({
             right: 20,
             bottom: 20,
             width: "clamp(80px, 10vw, 120px)",
-            aspectRatio: "1 / 1",
-            borderRadius: "50%",
-            overflow: "hidden",
-            background: "radial-gradient(70% 70% at 35% 30%, #142a52 0%, #0a162d 100%)",
-            border: "2px solid #ffffff24",
-            boxShadow: isSpeaking
-              ? "0 0 0 3px #00c9a733, 0 0 28px rgba(77,232,255,0.28), 0 10px 28px rgba(0,0,0,0.35)"
-              : isDisconnected
-                ? "0 10px 28px rgba(0,0,0,0.35)"
-                : "0 0 0 2px #00c9a718, 0 10px 28px rgba(0,0,0,0.35)",
             zIndex: 3,
-            transition: "box-shadow 240ms ease, opacity 240ms ease",
+            transition: "opacity 240ms ease",
             opacity: isDisconnected ? 0.72 : 1,
           }}
         >
@@ -420,41 +408,31 @@ export function AiVideoLiveRoom({
             getSnapshot={botAudio.getSnapshot}
             visualState={agentVisual.visualState}
             ariaLabel={`AI interviewer orb: ${stateLabel}`}
-            style={{ width: "100%", height: "100%" }}
-          />
-
-          {/* Subtle ring overlay so the circular PiP keeps its depth */}
-          <div
-            aria-hidden="true"
             style={{
-              position: "absolute",
-              inset: 0,
-              borderRadius: "50%",
+              height: "auto",
+              aspectRatio: "1 / 1",
+              background: "#050b1a",
               boxShadow: isSpeaking
-                ? "inset 0 0 0 2px rgba(77,232,255,0.35)"
-                : "inset 0 0 0 2px #ffffff14",
-              pointerEvents: "none",
+                ? "0 0 28px rgba(77,150,255,0.35), 0 10px 28px rgba(0,0,0,0.35)"
+                : "0 10px 28px rgba(0,0,0,0.35)",
+              transition: "box-shadow 240ms ease",
             }}
           />
 
-          {/* Name + state label overlay */}
           <div
             style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              bottom: 0,
-              padding: "18px 6px 8px",
-              background: "linear-gradient(180deg, rgba(10,22,40,0) 0%, rgba(10,22,40,0.82) 100%)",
+              marginTop: 6,
+              padding: "4px 6px",
+              borderRadius: 8,
+              background: "rgba(5,11,26,0.82)",
               textAlign: "center",
-              pointerEvents: "none",
             }}
           >
             <p
               style={{
                 color: "#fff",
                 fontWeight: 700,
-                fontSize: "0.62rem",
+                fontSize: "0.75rem",
                 margin: 0,
                 lineHeight: 1.2,
                 whiteSpace: "nowrap",
@@ -468,7 +446,7 @@ export function AiVideoLiveRoom({
             <p
               style={{
                 color: isSpeaking ? "#7ee8d4" : "#d7e3f3",
-                fontSize: "0.52rem",
+                fontSize: "0.6875rem",
                 margin: "2px 0 0",
                 lineHeight: 1.2,
                 whiteSpace: "nowrap",

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Monitor, Play, Square, Radio } from 'lucide-react';
-import { callTool, localLab, type Decision, type Tool } from '@/lib/screenApi';
+import { callTool, localLab, type Reply, type Tool } from '@/lib/screenApi';
 import { sampleScreen } from '@/lib/sampleScreen';
 import { useAnalysisControl } from '@/components/ai-video/useAnalysisControl';
 import { useScreenCapture } from '@/components/ai-video/useScreenCapture';
@@ -13,8 +13,7 @@ export default function ScreenLab() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [pending, setPending] = useState(false);
   const [log, setLog] = useState<string[]>([]);
-  const [spoken, setSpoken] = useState(false);
-  const [reply, setReply] = useState<Decision | null>(null);
+  const [reply, setReply] = useState<Reply | null>(null);
   const [error, setError] = useState('');
   const access: typeof localLab | null = stream ? localLab : null;
   const { control, connectionError } = useAnalysisControl(access, task, demo);
@@ -62,7 +61,6 @@ export default function ScreenLab() {
         return;
       }
       setLog([]);
-      setSpoken(false);
       setReply(null);
       setStream(source);
     } catch {
@@ -75,15 +73,14 @@ export default function ScreenLab() {
   async function simulate(tool: Tool) {
     setPending(true);
     try {
-      const result = await callTool(control.id, tool, spoken ? reply?.question_id : undefined);
-      setReply(result.guidance || null);
-      setSpoken(false);
+      const result = await callTool(control.id, tool);
+      setReply(result.status ? result : null);
       const labels = {
         start_screen_analysis: 'Analysis started',
         stop_screen_analysis: 'Analysis stopped',
         get_screen_question: 'Question requested',
       };
-      record(labels[tool] + (result.guidance ? ' · ' + result.guidance.action : ''));
+      record(labels[tool] + (result.status ? ' · ' + result.status : ''));
       setError(result.reason || '');
     } catch (err) {
       setError(String(err));
@@ -184,15 +181,9 @@ export default function ScreenLab() {
             </p>
             <p aria-live="polite">
               {reply && stream
-                ? reply.action.toUpperCase() + ' · ' + (reply.question || 'No fresh question available.')
+                ? reply.question || 'No fresh question available.'
                 : 'Stop analysis to pause uploads while keeping the window shared.'}
             </p>
-            {stream && reply?.question_id && (
-              <label>
-                <input type="checkbox" checked={spoken} onChange={(e) => setSpoken(e.target.checked)} />{' '}
-                Confirm spoken on the next question request
-              </label>
-            )}
             {(error || control?.error) && <p role="alert">{error || control.error}</p>}
           </section>
           <section>

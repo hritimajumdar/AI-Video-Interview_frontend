@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AudioAnalysisSnapshot } from "./botAudioAnalysis";
 import {
-  DEFAULT_SIRI_ORB_CONFIG,
   resolveOrbMode,
-  type SiriOrbConfig,
   type SiriOrbMode,
   type SiriOrbVisualState,
 } from "./orbAnimationConfig";
@@ -27,8 +25,6 @@ export type SiriVoiceOrbProps = {
   style?: React.CSSProperties;
   /** Accessible label for the orb. */
   ariaLabel?: string;
-  /** Optional config overrides. */
-  config?: Partial<SiriOrbConfig>;
   /**
    * Optional external ref that receives the internal WebGL canvas element.
    * Exposed for the recording compositor (Phase 5) so it can draw the live orb
@@ -60,7 +56,6 @@ export function SiriVoiceOrb({
   className,
   style,
   ariaLabel = "AI voice orb",
-  config,
   canvasRef: externalCanvasRef,
 }: SiriVoiceOrbProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -72,7 +67,6 @@ export function SiriVoiceOrb({
   const [webglOk, setWebglOk] = useState<boolean>(() => canUseWebGL());
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotion());
 
-  const mergedConfig = useMemo(() => ({ ...DEFAULT_SIRI_ORB_CONFIG, ...(config ?? {}) }), [config]);
   const resolved = resolveOrbMode({ visualState, mode });
 
   // Listen for reduced-motion preference changes.
@@ -103,7 +97,6 @@ export function SiriVoiceOrb({
     try {
       handle = createOrbRenderer({
         canvas,
-        config: mergedConfig,
         mode,
         visualState,
         reducedMotion,
@@ -141,9 +134,9 @@ export function SiriVoiceOrb({
         externalCanvasRef.current = null;
       }
     };
-    // mergedConfig identity changes only when config prop changes; mode/reducedMotion synced below.
+    // mode/visualState/reducedMotion are synced below without recreating the renderer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglOk, mergedConfig]);
+  }, [webglOk]);
 
   // Sync mode without recreating renderer.
   useEffect(() => {
@@ -175,8 +168,6 @@ export function SiriVoiceOrb({
         height: "100%",
         overflow: "hidden",
         borderRadius: "50%",
-        background:
-          "radial-gradient(60% 60% at 40% 35%, rgba(77,232,255,0.25), rgba(26,75,255,0.12) 45%, rgba(15,23,61,0.0) 75%)",
         ...style,
       }}
       role="img"
@@ -199,26 +190,14 @@ export function SiriVoiceOrb({
             inset: "10%",
             borderRadius: "50%",
             background:
-              "radial-gradient(65% 65% at 35% 30%, #7df2ff 0%, #4a7dff 28%, #7a4bff 52%, #ff4fd8 78%, #1a1f4a 100%)",
-            boxShadow: "0 0 40px rgba(77,232,255,0.35), 0 0 80px rgba(139,92,246,0.25)",
+              "radial-gradient(90% 90% at 38% 96%, #ffd9bd 0%, #f0a58a 16%, #5aa9f0 38%, #1c49c4 62%, #140f4a 100%)",
+            boxShadow: "0 4px 24px rgba(255,150,100,0.35), 0 0 32px rgba(41,107,255,0.35)",
             transform: resolved === "disconnected" ? "scale(0.96)" : "scale(1)",
             opacity: resolved === "disconnected" ? 0.35 : resolved === "connecting" ? 0.75 : 1,
             transition: "transform 300ms ease, opacity 300ms ease",
           }}
         />
       )}
-      {/* Subtle outer halo for depth (works for both WebGL and fallback) */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          inset: 0,
-          borderRadius: "50%",
-          boxShadow:
-            "inset 0 0 30px rgba(77,232,255,0.12), inset 0 0 60px rgba(139,92,246,0.10)",
-          pointerEvents: "none",
-        }}
-      />
     </div>
   );
 }

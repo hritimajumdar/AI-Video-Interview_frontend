@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SiriVoiceOrb } from "@/components/ai-video/SiriVoiceOrb";
 import type { AudioAnalysisSnapshot } from "@/components/ai-video/botAudioAnalysis";
-import type { SiriOrbMode } from "@/components/ai-video/orbAnimationConfig";
+import type { SiriOrbVisualState } from "@/components/ai-video/orbAnimationConfig";
 
 function makeSnapshot(overrides: Partial<AudioAnalysisSnapshot> = {}): AudioAnalysisSnapshot {
   return {
@@ -19,7 +19,7 @@ function makeSnapshot(overrides: Partial<AudioAnalysisSnapshot> = {}): AudioAnal
 }
 
 export default function OrbPreviewPage() {
-  const [mode, setMode] = useState<SiriOrbMode>("idle");
+  const [mode, setMode] = useState<SiriOrbVisualState>("listening");
   const [simulateSpeaking, setSimulateSpeaking] = useState(false);
   const metricsRef = useRef<AudioAnalysisSnapshot>(makeSnapshot());
   const rafRef = useRef(0);
@@ -41,7 +41,7 @@ export default function OrbPreviewPage() {
         metricsRef.current = makeSnapshot({
           isAudioAvailable: true,
           isSpeaking: energy > 0.08,
-          amplitude,
+          amplitude: amplitude * 0.25, // Real speech RMS peaks near 0.25.
           rms,
           bass,
           mid,
@@ -87,9 +87,9 @@ export default function OrbPreviewPage() {
     >
       <div style={{ textAlign: "center" }}>
         <p style={{ margin: 0, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "#8fb0d8" }}>
-          Phase 2 Preview
+          Preview
         </p>
-        <h1 style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>Siri Voice Orb</h1>
+        <h1 style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>Interviewer orb</h1>
         <p style={{ margin: "8px 0 0", color: "#9fb2cc", fontSize: 14 }}>
           Reusable 3D orb driven by bot-audio metrics (synthetic simulation here).
         </p>
@@ -106,14 +106,14 @@ export default function OrbPreviewPage() {
       >
         <SiriVoiceOrb
           metricsRef={metricsRef}
-          mode={mode}
+          visualState={mode}
           ariaLabel="AI voice orb preview"
           style={{ width: "100%", height: "100%" }}
         />
       </div>
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-        {(["idle", "speaking", "disabled"] as SiriOrbMode[]).map((m) => (
+        {(["connecting", "listening", "thinking", "speaking", "disconnected"] as SiriOrbVisualState[]).map((m) => (
           <button
             key={m}
             type="button"

@@ -21,82 +21,46 @@ export function resolveOrbMode(input: {
   return input.mode ?? "idle";
 }
 
-export type SiriOrbPalette = {
-  core: string;
-  cyan: string;
-  violet: string;
-  magenta: string;
-  highlight: string;
+/** Speech RMS usually peaks near 0.25, so it needs gain to fill the 0-1 range. Raise it if the orb looks too calm. */
+const VOICE_GAIN = 4.5;
+
+export type OrbTargets = {
+  /** Voice loudness: light, glow and dust. */
+  level: number;
+  /** Low-frequency energy: size. */
+  bass: number;
+  /** Overall brightness. */
+  dim: number;
+  /** Drift speed. */
+  speed: number;
 };
 
-export type SiriOrbConfig = {
-  palette: SiriOrbPalette;
-  /** Base sphere radius in scene units. */
-  radius: number;
-  /** Idle breathing speed multiplier. */
-  idleSpeed: number;
-  /** Speaking animation speed multiplier. */
-  speakingSpeed: number;
-  /** Base deformation amount at idle. */
-  idleDeformation: number;
-  /** Extra deformation contributed by bass energy. */
-  bassDeformation: number;
-  /** Extra surface wave amount contributed by mid energy. */
-  midWave: number;
-  /** Extra expansion contributed by amplitude/rms. */
-  amplitudeExpansion: number;
-  /** Treble-driven shimmer intensity. */
-  trebleShimmer: number;
-  /** Glow intensity baseline. */
-  glowIntensity: number;
-  /** Extra glow when speaking. */
-  speakingGlow: number;
-  /** Smoothing factor for metric interpolation inside rAF (0-1, higher = smoother/slower). */
-  metricSmoothing: number;
-  /** Max device pixel ratio to cap render cost. */
-  maxDpr: number;
-  /** Sphere detail (width/height segments). */
-  segments: number;
-};
-
-export const DEFAULT_SIRI_ORB_CONFIG: SiriOrbConfig = {
-  palette: {
-    core: "#1a4bff",
-    cyan: "#4de8ff",
-    violet: "#8b5cf6",
-    magenta: "#ff4fd8",
-    highlight: "#d9fbff",
-  },
-  radius: 1,
-  idleSpeed: 0.35,
-  speakingSpeed: 1.1,
-  idleDeformation: 0.12,
-  bassDeformation: 0.28,
-  midWave: 0.18,
-  amplitudeExpansion: 0.18,
-  trebleShimmer: 0.35,
-  glowIntensity: 0.55,
-  speakingGlow: 0.35,
-  metricSmoothing: 0.12,
-  maxDpr: 2,
-  segments: 128,
-};
-
-export function hexToRgb01(hex: string): [number, number, number] {
-  const clean = hex.replace("#", "").trim();
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-  const num = Number.parseInt(full, 16);
-  if (!Number.isFinite(num) || full.length !== 6) return [1, 1, 1];
-  return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
+/** What the orb should move towards in each state. Only "speaking" follows the agent's voice. */
+export function orbTargets(
+  mode: SiriOrbResolvedMode,
+  metrics: { amplitude: number; bass: number },
+  clock: number,
+): OrbTargets {
+  switch (mode) {
+    case "speaking": {
+      // The curve lifts quiet speech so soft syllables still show.
+      const level = clamp01(metrics.amplitude * VOICE_GAIN) ** 0.75;
+      return { level, bass: clamp01(metrics.bass) * level, dim: 1, speed: 1.1 };
+    }
+    case "thinking":
+      return { level: 0.16 + 0.1 * Math.sin(clock * 2.4), bass: 0.12, dim: 1, speed: 1.7 };
+    case "connecting":
+      return { level: 0.08 + 0.06 * Math.sin(clock * 1.2), bass: 0, dim: 0.75, speed: 0.4 };
+    case "disconnected":
+      return { level: 0, bass: 0, dim: 0.2, speed: 0 };
+    case "disabled":
+      return { level: 0, bass: 0, dim: 0.55, speed: 0 };
+    default:
+      return { level: 0.06 + 0.04 * Math.sin(clock * 1.5), bass: 0, dim: 1, speed: 0.6 };
+  }
 }
 
 export function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
-
-export function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
+  return Math.min(1, Math.max(0, value));
 }
