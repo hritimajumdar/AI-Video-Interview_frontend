@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useConnectionState, useRoomContext } from "@livekit/components-react";
 import { VoiceAssistantControlBar } from "@livekit/components-react/prefabs";
 import "@livekit/components-styles";
@@ -84,12 +84,31 @@ export function AiVideoLiveRoom({
     screenVideoElementRef,
     screenShareError,
   } = useScreenShare();
-  const [analyze, setAnalyze] = useState(false);
-  useEffect(() => {
-    if (!isScreenSharing) setAnalyze(false);
-  }, [isScreenSharing]);
-  const access = analyze && isConnected && isScreenSharing ? interviewToken : null;
+  const access = isConnected && isScreenSharing ? interviewToken : null;
   const { control, connectionError } = useAnalysisControl(access);
+  const announced = useRef({ id: '', ready: false, view: '' });
+  useEffect(() => {
+    const previous = announced.current;
+    const id = control?.id || '';
+    const ready = !!control?.questionReady;
+    const view = control?.view || '';
+    announced.current = { id, ready, view };
+    if (!isConnected) return;
+    let text = '';
+    if (id && previous.id !== id) {
+      text = 'Screen sharing started. Call start_screen_analysis now.';
+    } else if (!id && previous.id) {
+      text = 'My screen analysis session has ended. Please stop analysis now.';
+    } else if (id && ((view && view !== previous.view) || (ready && !previous.ready))) {
+      // Window changes matter even when a previous question is still waiting.
+      text = `Screen update: ${view || 'follow-up ready'}. Call get_screen_question now. Use the latest snapshot. Do not read this status aloud.`;
+    }
+    if (text) {
+      void room.localParticipant.sendText(text, { topic: 'lk.chat' }).catch(() => {
+        console.warn('Could not send practical task status to the interview assistant.');
+      });
+    }
+  }, [control?.id, control?.questionReady, control?.view, isConnected, room]);
   const message = useScreenCapture(screenVideoElementRef, access, control);
 
   // Attach local camera stream to the self-view element.
@@ -467,12 +486,12 @@ export function AiVideoLiveRoom({
 
       {/* Controls */}
       <div style={{ padding: "18px 28px 24px", borderTop: "1px solid #ffffff10", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        {interviewToken && isScreenSharing && (
-          <label style={{ color: "#e2e8f0", fontSize: 13 }}>
-            <input type="checkbox" checked={analyze} onChange={event => setAnalyze(event.target.checked)} />
-            {" "}Allow AI analysis of shared window images during practical tasks. Observations and questions are saved.
-            {analyze && <span role="status"> {connectionError || message}</span>}
-          </label>
+        {interviewToken && showScreenShareControls && (
+          <div id="screen-analysis-notice" role="status" style={{ color: "#e2e8f0", fontSize: 13, textAlign: "center" }}>
+            {isScreenSharing
+              ? connectionError || message
+              : "Sharing starts AI analysis of screenshots. Observations and questions are saved. Stop sharing to stop capture."}
+          </div>
         )}
         {screenShareError && (
           <div role="alert" style={{ color: "#fca5a5", fontSize: "0.8rem", textAlign: "center", maxWidth: 520 }}>
@@ -485,6 +504,7 @@ export function AiVideoLiveRoom({
               type="button"
               onClick={handleScreenShareClick}
               disabled={isScreenShareStarting}
+              aria-describedby={interviewToken ? "screen-analysis-notice" : undefined}
               aria-pressed={isScreenSharing}
               aria-label={isScreenSharing ? "Stop sharing screen" : "Share your screen"}
               style={{

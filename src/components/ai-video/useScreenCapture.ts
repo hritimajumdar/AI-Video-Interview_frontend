@@ -54,6 +54,6 @@ export function useScreenCapture(
   }, [access, video, id, share, intervalMs, paused]);
 
   if (!control) return 'Connecting…';
-  if (!share) return 'Analysis off';
+  if (!share) return control.error || 'Analysis off';
   return control.error || message || 'Analysis running';
 }

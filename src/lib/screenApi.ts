@@ -10,6 +10,8 @@ export type Control = {
   intervalMs: number;
   error?: string;
   paused?: boolean;
+  questionReady?: boolean;
+  view?: 'editor' | 'empty_editor' | 'terminal' | 'interview' | 'other' | 'unclear';
   snapshot?: {
     busy: boolean;
     analyzed: number;
@@ -76,7 +78,7 @@ export async function watchControls(
   signal: AbortSignal,
   update: (data: Control) => void,
 ) {
-  const response = await post('events', access, { task, demo }, {}, signal);
+  const response = await post('events', access, { task, demo, practical: access !== localLab }, {}, signal);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   while (!signal.aborted) {
